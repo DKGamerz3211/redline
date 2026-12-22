@@ -1,8 +1,12 @@
 import * as THREE from "three";
+import type { InputController } from "./Controls";
 
 export class Vehicle {
   readonly root = new THREE.Group();
   private readonly wheels: THREE.Group[] = [];
+  private speed = 0;
+  private steering = 0;
+  private brakeLights?: THREE.MeshStandardMaterial;
 
   constructor() {
     this.root.name = "REDLINE prototype vehicle";
@@ -27,6 +31,7 @@ export class Vehicle {
     const alloy = new THREE.MeshStandardMaterial({ color: "#aeb8c2", metalness: 0.92, roughness: 0.22 });
     const light = new THREE.MeshStandardMaterial({ color: "#e8f4ff", emissive: "#b9dfff", emissiveIntensity: 1.8 });
     const tailLight = new THREE.MeshStandardMaterial({ color: "#8e0718", emissive: "#ff102d", emissiveIntensity: 1.4 });
+    this.brakeLights = tailLight;
 
     this.addBox("lower chassis", [1.92, 0.42, 4.25], [0, 0.58, 0], paint);
     this.addBox("hood", [1.88, 0.22, 1.12], [0, 0.86, -1.48], paint);
@@ -109,8 +114,46 @@ export class Vehicle {
     this.root.add(mesh);
   }
 
-  update(deltaSeconds: number): void {
-    // Visual wheel rotation is intentionally idle until the physics milestone.
-    void deltaSeconds;
+  get currentSpeed(): number {
+    return Math.abs(this.speed) * 3.6;
+  }
+
+  update(deltaSeconds: number, input: InputController): void {
+    const throttle = input.isDown("w", "arrowup") ? 1 : 0;
+    const reverse = input.isDown("s", "arrowdown") ? 1 : 0;
+    const braking = input.isDown(" ", "arrowdown") && this.speed > 0;
+    const handbrake = input.isDown(" ");
+    const steerInput = (input.isDown("a", "arrowleft") ? 1 : 0) -
+      (input.isDown("d", "arrowright") ? 1 : 0);
+
+    const acceleration = 13.5;
+    const serviceBrake = 26;
+    if (throttle) this.speed += acceleration * deltaSeconds;
+    if (reverse) this.speed -= acceleration * 0.72 * deltaSeconds;
+    if (braking) this.speed = Math.max(0, this.speed - serviceBrake * deltaSeconds);
+    if (handbrake && !braking) this.speed *= Math.max(0, 1 - 5.5 * deltaSeconds);
+    if (!throttle && !reverse && !braking && !handbrake) {
+      this.speed *= Math.max(0, 1 - 0.48 * deltaSeconds);
+    }
+    this.speed = THREE.MathUtils.clamp(this.speed, -12, 62);
+
+    const steerTarget = steerInput * 0.48;
+    this.steering = THREE.MathUtils.damp(this.steering, steerTarget, 8, deltaSeconds);
+    const speedFactor = THREE.MathUtils.clamp(Math.abs(this.speed) / 5, 0, 1);
+    this.root.rotation.y += this.steering * speedFactor * Math.sign(this.speed || 1) * deltaSeconds * 1.65;
+
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.root.quaternion);
+    this.root.position.addScaledVector(forward, this.speed * deltaSeconds);
+
+    const wheelSpin = (this.speed * deltaSeconds) / 0.41;
+    for (let i = 0; i < this.wheels.length; i++) {
+      const wheel = this.wheels[i];
+      wheel.rotation.x -= wheelSpin;
+      if (i < 2) wheel.rotation.y = this.steering;
+    }
+
+    if (this.brakeLights) {
+      this.brakeLights.emissiveIntensity = braking || handbrake ? 3.2 : 1.4;
+    }
   }
 }
