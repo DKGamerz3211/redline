@@ -1,7 +1,6 @@
 import * as THREE from "three";
 
 const WORLD_SIZE = 8000;
-const HALF_WORLD = WORLD_SIZE / 2;
 const TERRAIN_SEGMENTS = 256;
 
 function terrainHeight(x: number, z: number): number {
