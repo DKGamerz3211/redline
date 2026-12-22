@@ -240,12 +240,37 @@ export class MapWorld {
   }
 
   private buildHighlands():void {
-    const mat=new THREE.MeshStandardMaterial({color:"#77766f",roughness:1}),snow=new THREE.MeshStandardMaterial({color:"#d4d9d8",roughness:1}),random=seededRandom(99021);
-    for(let i=0;i<42;i++){const x=-2100+random()*2500,z=-3500+random()*1250,r=120+random()*260,h=r*(1.1+random());
-      const hill=new THREE.Mesh(new THREE.ConeGeometry(r,h,7),mat);hill.position.set(x,terrainHeight(x,z)+h*.35,z);
-      hill.rotation.y=random()*Math.PI;hill.castShadow=true;hill.receiveShadow=true;hill.name="Highlands mountain formation";this.root.add(hill);
-      if(h>260){const cap=new THREE.Mesh(new THREE.ConeGeometry(r*.3,h*.25,7),snow);cap.position.set(x,terrainHeight(x,z)+h*.69,z);cap.castShadow=true;this.root.add(cap);}
-      this.addCollider(x,z,r*.58,r*.58,h);this.addStaticShadow(x,z,r*.8,r*.65);}
+    // Snow is vertex-colored onto each mountain's own surface. No overlapping
+    // snow-cap mesh means no z-fighting at the snowline.
+    const rock = new THREE.Color("#77766f"), snow = new THREE.Color("#e2e8eb");
+    const random = seededRandom(99021);
+    const mountainMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+    for (let i = 0; i < 42; i++) {
+      const x = -2100 + random() * 2500, z = -3500 + random() * 1250;
+      const radius = 130 + random() * 270, height = radius * (1.35 + random() * 1.25);
+      const geometry = new THREE.ConeGeometry(radius, height, 9, 7);
+      const positions = geometry.attributes.position as THREE.BufferAttribute;
+      const colors: number[] = [];
+      const snowline = .57 + random() * .035;
+      for (let vertex = 0; vertex < positions.count; vertex++) {
+        const normalizedHeight = (positions.getY(vertex) + height / 2) / height;
+        const blend = THREE.MathUtils.smoothstep(normalizedHeight, snowline, .78);
+        const color = rock.clone().lerp(snow, blend);
+        colors.push(color.r, color.g, color.b);
+      }
+      geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      geometry.computeVertexNormals();
+      const mountain = new THREE.Mesh(geometry, mountainMaterial);
+      const base = terrainHeight(x, z);
+      mountain.position.set(x, base + height / 2 + .35, z);
+      mountain.rotation.y = random() * Math.PI * 2;
+      mountain.rotation.z = (random() - .5) * .07;
+      mountain.castShadow = true; mountain.receiveShadow = true;
+      mountain.name = "jagged snowline mountain";
+      this.root.add(mountain);
+      this.addCollider(x, z, radius * .58, radius * .58, height);
+      this.addStaticShadow(x, z, radius * .9, radius * .72);
+    }
   }
 
   private buildVegetation():void {
