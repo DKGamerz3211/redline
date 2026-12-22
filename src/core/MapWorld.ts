@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 const WORLD_SIZE = 8000;
-const TERRAIN_SEGMENTS = 320;
+const TERRAIN_SEGMENTS = 800;
 const ORIGIN_HEIGHT =
   27 +
   Math.exp(-((900 ** 2) / 2_800_000 + (2700 ** 2) / 1_900_000)) * 260 +
