@@ -257,7 +257,6 @@ export class Vehicle {
     const rollLoad = THREE.MathUtils.clamp(-this.steering * this.speed * .001, -.04, .04);
     const targetPitch = terrainPitch + pitchLoad;
     const targetRoll = terrainRoll + rollLoad + this.crashShake;
-    const attitudeBlend = 1 - Math.exp(-18 * dt);
     this.chassis.rotation.x = THREE.MathUtils.damp(this.chassis.rotation.x, targetPitch, 18, dt);
     this.chassis.rotation.y = THREE.MathUtils.damp(this.chassis.rotation.y, 0, 18, dt);
     this.chassis.rotation.z = THREE.MathUtils.damp(this.chassis.rotation.z, targetRoll, 18, dt);
