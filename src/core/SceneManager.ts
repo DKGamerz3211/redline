@@ -12,8 +12,9 @@ export class SceneManager {
     this.scene.background = new THREE.Color("#9eabb8");
     this.scene.fog = new THREE.Fog("#9eabb8", 1800, 6800);
 
-    this.camera.position.set(8.5, 5.2, 10.5);
-    this.camera.lookAt(0, 0.7, 0);
+    // Spawn camera and vehicle just above the normalized terrain origin.
+    this.camera.position.set(8.5, 5.8, 10.5);
+    this.camera.lookAt(0, 0.45, 0);
 
     const hemisphere = new THREE.HemisphereLight("#dceaff", "#39404a", 2.1);
     this.scene.add(hemisphere);
