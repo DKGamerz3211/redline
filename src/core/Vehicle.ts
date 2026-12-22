@@ -228,27 +228,43 @@ export class Vehicle {
     this.chassisHeave += this.chassisHeaveVelocity * dt;
     this.chassisHeave = THREE.MathUtils.clamp(this.chassisHeave, -.2, .14);
 
-    // Wheel contact defines the unsprung reference height. Chassis movement is
-    // separate, so the body visibly compresses/rebounds instead of floating rigidly.
-    // Do not pin the chassis to the terrain: gravity and suspension forces decide its height.
-    // Front/rear wheel contact heights define the chassis slope angle.
-    // In Three.js, positive X rotation raises the nose (negative-Z/front),
-    // so the sign must be front minus rear.
-    const targetPitch = Math.atan2(frontY - rearY, 3.86) + loadTransfer;
-    const targetRoll = Math.atan2(leftY - rightY, 2.75) -
-      THREE.MathUtils.clamp(this.steering * this.speed * .0015, -.08, .08);
-    this.suspensionPitch = THREE.MathUtils.damp(this.suspensionPitch, targetPitch, 7.5, dt);
-    this.suspensionRoll = THREE.MathUtils.damp(this.suspensionRoll, targetRoll, 7.5, dt);
-    // Couple the sprung chassis directly to the four suspension assemblies.
-    // The wheel hubs are unsprung (they follow each contact sample); the body
-    // rides above their average position, with the front/rear and left/right
-    // differences expressed as pitch and roll. This prevents the wheels moving
-    // independently while the body stays visually detached.
+    // The four wheel hubs are the suspension's unsprung masses. The chassis
+    // is the sprung mass: its center follows the average hub height, while its
+    // orientation follows the plane through all four tire contact points.
+    const wheelbase = 2.84 * vehicleScale;
+    const track = 2.04 * vehicleScale;
+    const frontHeight = average(front);
+    const rearHeight = average(rear);
+    const leftHeight = average(left);
+    const rightHeight = average(rightSide);
+
+    // Terrain gradients in vehicle-local space. The resulting normal makes
+    // the chassis parallel to the local road/terrain plane in both axes.
+    const slopeAcross = (rightHeight - leftHeight) / track;
+    const slopeAlong = (rearHeight - frontHeight) / wheelbase;
+    const terrainNormal = new THREE.Vector3(-slopeAcross, 1, -slopeAlong).normalize();
+    const targetOrientation = new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0), terrainNormal
+    );
+    this.chassis.quaternion.slerp(targetOrientation, 1 - Math.exp(-12 * dt));
+
+    // Average suspension travel carries the sprung body with the wheel hubs.
+    // A damped spring adds visible bounce without detaching the chassis.
     const wheelRideHeight = average(wheelSamples.map(sample => sample.wheel.pivot.position.y));
     const suspensionSag = wheelRideHeight - restOffset;
+    const bodyBounceTarget = THREE.MathUtils.clamp(suspensionSag * .9, -.22, .22);
+    const bounceAcceleration = (bodyBounceTarget - this.chassisHeave) * 32 - this.chassisHeaveVelocity * 8.5;
+    this.chassisHeaveVelocity += bounceAcceleration * dt;
+    this.chassisHeave += this.chassisHeaveVelocity * dt;
     this.chassis.position.y = .88 + suspensionSag * .9 + this.chassisHeave;
-    this.chassis.rotation.x = this.suspensionPitch;
-    this.chassis.rotation.z = this.suspensionRoll + this.crashShake;
+
+    // Weight transfer adds a small pitch/roll response on top of the terrain plane.
+    const longitudinalAcceleration = (this.speed - this.previousSpeed) / Math.max(dt, .001);
+    this.previousSpeed = this.speed;
+    const loadPitch = THREE.MathUtils.clamp(-longitudinalAcceleration * .0035, -.055, .055);
+    const cornerRoll = THREE.MathUtils.clamp(-this.steering * this.speed * .0012, -.045, .045);
+    this.chassis.rotateX(loadPitch);
+    this.chassis.rotateZ(cornerRoll + this.crashShake);
     this.crashShake = THREE.MathUtils.damp(this.crashShake, 0, 7, dt);
     if (impact) {
       const impactSpeed = Math.abs(this.speed);
