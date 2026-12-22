@@ -202,8 +202,7 @@ export class Vehicle {
       box("rear LED signature", [.44, .06, .04], [x, .99, 2.27], redLamp);
       box("front fender vent", [.3, .035, .26], [x * 1.02, 1.0, -1.5], carbon);
       box("rear fender vent", [.25, .035, .22], [x * 1.02, 1.0, 1.48], carbon);
-      box("front wheel arch lip", [.9, .09, .2], [x, .91, -1.42], carbon);
-      box("rear wheel arch lip", [.9, .09, .2], [x, .91, 1.42], carbon);
+      // Wheel arches are left open and clean; no flat black slabs across the tire openings.
     }
     for (const x of [-.62, .62]) {
       const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(.085, .1, .2, 16), alloy);
