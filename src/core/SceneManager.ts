@@ -34,7 +34,7 @@ export class SceneManager {
   }
 
   update(dt:number):void{
-    this.vehicle.update(dt,this.input,(x,z)=>this.map.heightAt(x,z),(position,radius)=>this.map.resolveCollision(position,radius));
+    this.vehicle.update(dt,this.input,(x,z)=>this.map.heightAt(x,z),(position,yaw,halfWidth,halfLength)=>this.map.resolveCollision(position,yaw,halfWidth,halfLength));
     this.updateCamera(dt);
     window.dispatchEvent(new CustomEvent("redline-telemetry",{detail:{speed:this.vehicle.currentSpeed,camera:this.input.cameraMode}}));
   }
