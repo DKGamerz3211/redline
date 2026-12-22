@@ -218,48 +218,42 @@ export class Vehicle {
       if (this.verticalVelocity < 0) this.verticalVelocity = 0;
     }
 
-    const longitudinalAcceleration = (this.speed - this.previousSpeed) / Math.max(dt, .001);
+    // Fit a 3D plane through the four tire contact points. This directly
+    // drives the sprung chassis orientation in pitch and roll.
+    const point = (sample: typeof wheelSamples[number]) => new THREE.Vector3(
+      sample.wheel.x * 1.35,
+      (sample.height - this.root.position.y) / vehicleScale,
+      sample.wheel.z * 1.35
+    );
+    const fl = point(wheelSamples.find(s => s.wheel.front && s.wheel.x < 0)!);
+    const fr = point(wheelSamples.find(s => s.wheel.front && s.wheel.x > 0)!);
+    const rl = point(wheelSamples.find(s => !s.wheel.front && s.wheel.x < 0)!);
+    const rr = point(wheelSamples.find(s => !s.wheel.front && s.wheel.x > 0)!);
+    const rightAxis = fr.clone().add(rr).sub(fl).sub(rl).normalize();
+    const backAxis = rl.clone().add(rr).sub(fl).sub(fr).normalize();
+    const upAxis = new THREE.Vector3().crossVectors(rightAxis, backAxis).normalize();
+    if (upAxis.y < 0) upAxis.negate();
+    backAxis.crossVectors(upAxis, rightAxis).normalize();
+    const targetRotation = new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(rightAxis, upAxis, backAxis)
+    );
+    const acceleration = (this.speed - this.previousSpeed) / Math.max(dt, .001);
     this.previousSpeed = this.speed;
-    const bumpInput = THREE.MathUtils.clamp((supportHeight - this.root.position.y - .0675) * 1.8, -.8, .8);
-    const loadTransfer = THREE.MathUtils.clamp(-longitudinalAcceleration * .006, -.16, .16);
-    const heaveTarget = THREE.MathUtils.clamp(bumpInput - Math.abs(longitudinalAcceleration) * .0008, -.16, .12);
-    const heaveAcceleration = (heaveTarget - this.chassisHeave) * 34 - this.chassisHeaveVelocity * 9.5;
-    this.chassisHeaveVelocity += heaveAcceleration * dt;
-    this.chassisHeave += this.chassisHeaveVelocity * dt;
-    this.chassisHeave = THREE.MathUtils.clamp(this.chassisHeave, -.2, .14);
+    targetRotation.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(
+      THREE.MathUtils.clamp(-acceleration * .003, -.05, .05),
+      0,
+      THREE.MathUtils.clamp(-this.steering * this.speed * .001, -.04, .04)
+    )));
+    this.chassis.quaternion.slerp(targetRotation, 1 - Math.exp(-20 * dt));
 
-    // Derive body attitude directly from the four live wheel contact heights.
-    // Front is local -Z; left is local -X. This sign convention makes the
-    // nose rise on an uphill and the left side rise on a left-high cross slope.
-    const wheelbase = 2.84 * vehicleScale;
-    const track = 2.04 * vehicleScale;
-    const frontHeight = average(front);
-    const rearHeight = average(rear);
-    const leftHeight = average(left);
-    const rightHeight = average(rightSide);
-    const terrainPitch = Math.atan2(frontHeight - rearHeight, wheelbase);
-    const terrainRoll = Math.atan2(rightHeight - leftHeight, track);
-
-    // Include suspension compression and rebound in the sprung-mass position.
-    const wheelRideHeight = average(wheelSamples.map(sample => sample.wheel.pivot.position.y));
-    const suspensionSag = wheelRideHeight - restOffset;
-    const bounceTarget = THREE.MathUtils.clamp(suspensionSag * .9, -.24, .24);
-    const bounceAcceleration = (bounceTarget - this.chassisHeave) * 30 - this.chassisHeaveVelocity * 8;
+    // Spring bounce is applied to the same sprung chassis group.
+    const meanWheelTravel = average(wheelSamples.map(s => s.wheel.pivot.position.y - restOffset));
+    const bounceTarget = THREE.MathUtils.clamp(meanWheelTravel * .55, -.16, .16);
+    const bounceAcceleration = (bounceTarget - this.chassisHeave) * 28 - this.chassisHeaveVelocity * 8;
     this.chassisHeaveVelocity += bounceAcceleration * dt;
     this.chassisHeave += this.chassisHeaveVelocity * dt;
-    this.chassis.position.y = .88 + suspensionSag * .9 + this.chassisHeave;
+    this.chassis.position.y = .88 + meanWheelTravel * .55 + this.chassisHeave;
 
-    // Set all three axes every frame from the suspension plane. Do not accumulate
-    // rotations: the body must visibly follow the wheel plane, not remain level.
-    const longitudinalAcceleration = (this.speed - this.previousSpeed) / Math.max(dt, .001);
-    this.previousSpeed = this.speed;
-    const pitchLoad = THREE.MathUtils.clamp(-longitudinalAcceleration * .003, -.05, .05);
-    const rollLoad = THREE.MathUtils.clamp(-this.steering * this.speed * .001, -.04, .04);
-    const targetPitch = terrainPitch + pitchLoad;
-    const targetRoll = terrainRoll + rollLoad + this.crashShake;
-    this.chassis.rotation.x = THREE.MathUtils.damp(this.chassis.rotation.x, targetPitch, 18, dt);
-    this.chassis.rotation.y = THREE.MathUtils.damp(this.chassis.rotation.y, 0, 18, dt);
-    this.chassis.rotation.z = THREE.MathUtils.damp(this.chassis.rotation.z, targetRoll, 18, dt);
     this.crashShake = THREE.MathUtils.damp(this.crashShake, 0, 7, dt);
     if (impact) {
       const impactSpeed = Math.abs(this.speed);
