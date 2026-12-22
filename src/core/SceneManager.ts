@@ -28,7 +28,7 @@ export class SceneManager {
     sun.castShadow=false;
     this.scene.add(sun);
     this.scene.add(this.map.root);
-    this.vehicle.root.position.set(0,this.map.heightAt(0,0),0);
+    this.vehicle.root.position.set(0,this.map.heightAt(0,0)-.19,0);
     this.scene.add(this.vehicle.root);
     this.updateCamera(1);
   }
