@@ -231,7 +231,10 @@ export class Vehicle {
     // Wheel contact defines the unsprung reference height. Chassis movement is
     // separate, so the body visibly compresses/rebounds instead of floating rigidly.
     // Do not pin the chassis to the terrain: gravity and suspension forces decide its height.
-    const targetPitch = Math.atan2(rearY - frontY, 3.86) + loadTransfer;
+    // Front/rear wheel contact heights define the chassis slope angle.
+    // In Three.js, positive X rotation raises the nose (negative-Z/front),
+    // so the sign must be front minus rear.
+    const targetPitch = Math.atan2(frontY - rearY, 3.86) + loadTransfer;
     const targetRoll = Math.atan2(leftY - rightY, 2.75) -
       THREE.MathUtils.clamp(this.steering * this.speed * .0015, -.08, .08);
     this.suspensionPitch = THREE.MathUtils.damp(this.suspensionPitch, targetPitch, 7.5, dt);
