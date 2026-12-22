@@ -25,6 +25,9 @@ export class Vehicle {
   private readonly chassis = new THREE.Group();
   private readonly suspensionTravel = [0, 0, 0, 0];
   private readonly suspensionVelocity = [0, 0, 0, 0];
+  private chassisHeave = 0;
+  private chassisHeaveVelocity = 0;
+  private previousSpeed = 0;
 
   constructor() {
     this.root.name = "REDLINE GT-RS coupe";
@@ -72,30 +75,26 @@ export class Vehicle {
 
     // Sculpted body shell: tapered nose, wider shoulders, pinched cabin and haunches.
     // This replaces the old rectangular slab that made the vehicle look like a toy brick.
-    const sections = [
-      [-2.28, .78, .48, .78], [-1.92, .96, .43, .94], [-1.42, 1.04, .42, 1.02],
-      [-.92, .91, .43, 1.08], [.72, .91, .43, 1.08], [1.32, 1.02, .42, 1.0],
-      [1.82, .94, .44, .88], [2.25, .76, .48, .75]
-    ];
-    const shellPositions: number[] = [], shellIndices: number[] = [];
-    for (const [z, halfWidth, bottomY, topY] of sections) {
-      shellPositions.push(-halfWidth, bottomY, z, halfWidth, bottomY, z,
-        -halfWidth * .97, topY, z, halfWidth * .97, topY, z);
-    }
-    for (let i = 0; i < sections.length - 1; i++) {
-      const a = i * 4, b = (i + 1) * 4;
-      shellIndices.push(a,b,a+2, a+2,b,b+2,  b+1,a+1,b+3, b+3,a+1,a+3,
-        a+2,b+2,a+3, a+3,b+2,b+3,  a,b+1,a+1, a,b,b+1);
-    }
-    shellIndices.push(0,2,1, 1,2,3);
-    const last = (sections.length - 1) * 4;
-    shellIndices.push(last,last+1,last+2, last+1,last+3,last+2);
-    const shellGeometry = new THREE.BufferGeometry();
-    shellGeometry.setAttribute("position", new THREE.Float32BufferAttribute(shellPositions, 3));
-    shellGeometry.setIndex(shellIndices);
+    const bodyProfile = new THREE.Shape();
+    bodyProfile.moveTo(-.78, .43);
+    bodyProfile.lineTo(.78, .43);
+    bodyProfile.lineTo(.94, .55);
+    bodyProfile.lineTo(1.0, .78);
+    bodyProfile.lineTo(.91, .99);
+    bodyProfile.lineTo(.72, 1.08);
+    bodyProfile.lineTo(-.72, 1.08);
+    bodyProfile.lineTo(-.91, .99);
+    bodyProfile.lineTo(-1.0, .78);
+    bodyProfile.lineTo(-.94, .55);
+    bodyProfile.close();
+    const shellGeometry = new THREE.ExtrudeGeometry(bodyProfile, {
+      depth: 4.35, bevelEnabled: true, bevelSegments: 3,
+      steps: 1, bevelSize: .075, bevelThickness: .065, curveSegments: 8
+    });
+    shellGeometry.translate(0, 0, -2.175);
     shellGeometry.computeVertexNormals();
     const shell = new THREE.Mesh(shellGeometry, paint);
-    shell.name = "sculpted grand touring body shell";
+    shell.name = "continuous rounded coupe body shell";
     shell.castShadow = true; shell.receiveShadow = true; this.body.add(shell);
     box("rigid floor pan", [1.78, .16, 4.18], [0, .47, 0], carbon);
     box("central transmission tunnel", [.38, .22, 2.1], [0, .64, .15], carbon);
@@ -334,25 +333,39 @@ export class Vehicle {
     const frontY = average(front), rearY = average(rear);
     const leftY = average(left), rightY = average(rightSide);
     const supportHeight = average(wheelSamples);
-    // Spring/damper model per corner: wheel travel responds independently while
-    // the sprung chassis follows the averaged suspension plane.
-    const springK = 42, damperC = 11.5, restOffset = .48;
+    // Four independent damped springs. Each wheel moves relative to the average
+    // support plane, while the sprung chassis reacts to bumps and load transfer.
+    const springK = 58, damperC = 13.5, restOffset = .48;
     wheelSamples.forEach((sample, index) => {
       const localGroundOffset = (sample.height - supportHeight) / 1.35;
-      const targetTravel = THREE.MathUtils.clamp(localGroundOffset, -.24, .24);
+      const targetTravel = THREE.MathUtils.clamp(localGroundOffset, -.3, .3);
       const acceleration = (targetTravel - this.suspensionTravel[index]) * springK -
         this.suspensionVelocity[index] * damperC;
       this.suspensionVelocity[index] += acceleration * dt;
       this.suspensionTravel[index] += this.suspensionVelocity[index] * dt;
-      this.suspensionTravel[index] = THREE.MathUtils.clamp(this.suspensionTravel[index], -.27, .27);
+      this.suspensionTravel[index] = THREE.MathUtils.clamp(this.suspensionTravel[index], -.32, .32);
       sample.wheel.pivot.position.y = restOffset + this.suspensionTravel[index];
     });
-    // Keep the tire contact envelope supported; suspension travel is relative to this plane.
+
+    const longitudinalAcceleration = (this.speed - this.previousSpeed) / Math.max(dt, .001);
+    this.previousSpeed = this.speed;
+    const bumpInput = THREE.MathUtils.clamp((supportHeight - this.root.position.y - .0675) * 1.8, -.8, .8);
+    const loadTransfer = THREE.MathUtils.clamp(-longitudinalAcceleration * .006, -.16, .16);
+    const heaveTarget = THREE.MathUtils.clamp(bumpInput - Math.abs(longitudinalAcceleration) * .0008, -.16, .12);
+    const heaveAcceleration = (heaveTarget - this.chassisHeave) * 34 - this.chassisHeaveVelocity * 9.5;
+    this.chassisHeaveVelocity += heaveAcceleration * dt;
+    this.chassisHeave += this.chassisHeaveVelocity * dt;
+    this.chassisHeave = THREE.MathUtils.clamp(this.chassisHeave, -.2, .14);
+
+    // Wheel contact defines the unsprung reference height. Chassis movement is
+    // separate, so the body visibly compresses/rebounds instead of floating rigidly.
     this.root.position.y = supportHeight - .0675;
-    const targetPitch = Math.atan2(rearY - frontY, 3.86);
-    const targetRoll = Math.atan2(leftY - rightY, 2.75);
-    this.suspensionPitch = THREE.MathUtils.damp(this.suspensionPitch, targetPitch, 5.5, dt);
-    this.suspensionRoll = THREE.MathUtils.damp(this.suspensionRoll, targetRoll, 5.5, dt);
+    const targetPitch = Math.atan2(rearY - frontY, 3.86) + loadTransfer;
+    const targetRoll = Math.atan2(leftY - rightY, 2.75) -
+      THREE.MathUtils.clamp(this.steering * this.speed * .0015, -.08, .08);
+    this.suspensionPitch = THREE.MathUtils.damp(this.suspensionPitch, targetPitch, 7.5, dt);
+    this.suspensionRoll = THREE.MathUtils.damp(this.suspensionRoll, targetRoll, 7.5, dt);
+    this.chassis.position.y = .88 + this.chassisHeave;
     this.chassis.rotation.x = this.suspensionPitch;
     this.chassis.rotation.z = this.suspensionRoll + this.crashShake;
     this.crashShake = THREE.MathUtils.damp(this.crashShake, 0, 7, dt);
