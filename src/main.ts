@@ -8,6 +8,15 @@ if (!canvas || !status) {
   throw new Error("REDLINE could not find its required HTML elements.");
 }
 
+const speedValue = document.querySelector<HTMLSpanElement>("#speed-value");
+const cameraValue = document.querySelector<HTMLElement>("#camera-value");
+
+window.addEventListener("redline-telemetry", (event) => {
+  const detail = (event as CustomEvent<{ speed: number; camera: string }>).detail;
+  if (speedValue) speedValue.textContent = Math.round(detail.speed).toString().padStart(3, "0");
+  if (cameraValue) cameraValue.textContent = detail.camera;
+});
+
 const game = new Game(canvas);
 
 game.start()
