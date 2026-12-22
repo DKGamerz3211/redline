@@ -62,8 +62,8 @@ export class Vehicle {
   get currentSpeed():number{return Math.abs(this.speed)*3.6;}
 
   update(dt:number,input:InputController,groundHeight:(x:number,z:number)=>number,collide:(position:THREE.Vector3,radius:number)=>boolean):void{
-    const throttle=input.isDown("w","arrowup")?1:0,reverse=input.isDown("s","arrowdown")?1:0;
-    const brake=input.isDown(" ","arrowdown")&&this.speed>0,handbrake=input.isDown(" ");
+    const throttle=input.isDown("w","arrowup")?1:0,reverse=input.isDown("s")?1:0;
+    const brake=input.isDown("arrowdown")&&this.speed>0,handbrake=input.isDown(" ");
     const steer=(input.isDown("a","arrowleft")?1:0)-(input.isDown("d","arrowright")?1:0);
     const accel=24,serviceBrake=42;
     if(throttle)this.speed+=accel*dt;
