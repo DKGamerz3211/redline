@@ -228,44 +228,39 @@ export class Vehicle {
     this.chassisHeave += this.chassisHeaveVelocity * dt;
     this.chassisHeave = THREE.MathUtils.clamp(this.chassisHeave, -.2, .14);
 
-    // The four wheel hubs are the suspension's unsprung masses. The chassis
-    // is the sprung mass: its center follows the average hub height, while its
-    // orientation follows the plane through all four tire contact points.
+    // Derive body attitude directly from the four live wheel contact heights.
+    // Front is local -Z; left is local -X. This sign convention makes the
+    // nose rise on an uphill and the left side rise on a left-high cross slope.
     const wheelbase = 2.84 * vehicleScale;
     const track = 2.04 * vehicleScale;
     const frontHeight = average(front);
     const rearHeight = average(rear);
     const leftHeight = average(left);
     const rightHeight = average(rightSide);
+    const terrainPitch = Math.atan2(frontHeight - rearHeight, wheelbase);
+    const terrainRoll = Math.atan2(rightHeight - leftHeight, track);
 
-    // Terrain gradients in vehicle-local space. The resulting normal makes
-    // the chassis parallel to the local road/terrain plane in both axes.
-    const slopeAcross = (rightHeight - leftHeight) / track;
-    const slopeAlong = (rearHeight - frontHeight) / wheelbase;
-    const terrainNormal = new THREE.Vector3(-slopeAcross, 1, -slopeAlong).normalize();
-    const targetOrientation = new THREE.Quaternion().setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0), terrainNormal
-    );
-    const longitudinalAcceleration = (this.speed - this.previousSpeed) / Math.max(dt, .001);
-    this.previousSpeed = this.speed;
-    const loadPitch = THREE.MathUtils.clamp(-longitudinalAcceleration * .0035, -.055, .055);
-    const cornerRoll = THREE.MathUtils.clamp(-this.steering * this.speed * .0012, -.045, .045);
-    const dynamicTilt = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(loadPitch, 0, cornerRoll + this.crashShake, "XYZ")
-    );
-    targetOrientation.multiply(dynamicTilt);
-    this.chassis.quaternion.slerp(targetOrientation, 1 - Math.exp(-12 * dt));
-
-    // Average suspension travel carries the sprung body with the wheel hubs.
-    // A damped spring adds visible bounce without detaching the chassis.
+    // Include suspension compression and rebound in the sprung-mass position.
     const wheelRideHeight = average(wheelSamples.map(sample => sample.wheel.pivot.position.y));
     const suspensionSag = wheelRideHeight - restOffset;
-    const bodyBounceTarget = THREE.MathUtils.clamp(suspensionSag * .9, -.22, .22);
-    const bounceAcceleration = (bodyBounceTarget - this.chassisHeave) * 32 - this.chassisHeaveVelocity * 8.5;
+    const bounceTarget = THREE.MathUtils.clamp(suspensionSag * .9, -.24, .24);
+    const bounceAcceleration = (bounceTarget - this.chassisHeave) * 30 - this.chassisHeaveVelocity * 8;
     this.chassisHeaveVelocity += bounceAcceleration * dt;
     this.chassisHeave += this.chassisHeaveVelocity * dt;
     this.chassis.position.y = .88 + suspensionSag * .9 + this.chassisHeave;
 
+    // Set all three axes every frame from the suspension plane. Do not accumulate
+    // rotations: the body must visibly follow the wheel plane, not remain level.
+    const longitudinalAcceleration = (this.speed - this.previousSpeed) / Math.max(dt, .001);
+    this.previousSpeed = this.speed;
+    const pitchLoad = THREE.MathUtils.clamp(-longitudinalAcceleration * .003, -.05, .05);
+    const rollLoad = THREE.MathUtils.clamp(-this.steering * this.speed * .001, -.04, .04);
+    const targetPitch = terrainPitch + pitchLoad;
+    const targetRoll = terrainRoll + rollLoad + this.crashShake;
+    const attitudeBlend = 1 - Math.exp(-18 * dt);
+    this.chassis.rotation.x = THREE.MathUtils.damp(this.chassis.rotation.x, targetPitch, 18, dt);
+    this.chassis.rotation.y = THREE.MathUtils.damp(this.chassis.rotation.y, 0, 18, dt);
+    this.chassis.rotation.z = THREE.MathUtils.damp(this.chassis.rotation.z, targetRoll, 18, dt);
     this.crashShake = THREE.MathUtils.damp(this.crashShake, 0, 7, dt);
     if (impact) {
       const impactSpeed = Math.abs(this.speed);
