@@ -24,11 +24,11 @@ export class SceneManager {
     this.scene.add(new THREE.HemisphereLight("#dceaff","#465342",2.6));
     const sun=new THREE.DirectionalLight("#fff0d7",3.8);
     sun.position.set(-350,550,250);
-    // Renderer uses static contact shadows, so no dynamic shadow-map cost.
     sun.castShadow=false;
     this.scene.add(sun);
     this.scene.add(this.map.root);
-    this.vehicle.root.position.set(0,this.map.heightAt(0,0)-.24,0);
+    // Match the wheel's resting center to the terrain at spawn.
+    this.vehicle.root.position.set(0,this.map.heightAt(0,0)-.06,0);
     this.scene.add(this.vehicle.root);
     this.updateCamera(1);
   }
