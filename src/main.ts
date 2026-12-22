@@ -17,6 +17,8 @@ window.addEventListener("redline-telemetry", (event) => {
   if (cameraValue) cameraValue.textContent = detail.camera;
 });
 
+canvas.addEventListener("pointerdown", () => canvas.focus({ preventScroll: true }));
+
 const game = new Game(canvas);
 
 game.start()
