@@ -124,7 +124,9 @@ export class MapWorld {
     const highway = new THREE.MeshStandardMaterial({ color: "#24292e", roughness: 0.82 });
     this.addRoad([[-3600,-1700],[-2600,-1200],[-1500,-900],[-300,-300],[900,200],[2100,900],[3500,1600]].map(([x,z]) => new THREE.Vector3(x,0,z)), 22, highway, "Coastal Highway");
     this.addRoad([[-1500,-3600],[-900,-2400],[0,-1400],[900,-500],[1600,800],[2100,2300],[2700,3600]].map(([x,z]) => new THREE.Vector3(x,0,z)), 14, asphalt, "Highlands descent");
-    this.addRoad([[-3000,1800],[-1800,1400],[-500,1100],[700,1200],[1900,1900],[3200,2700]].map(([x,z]) => new THREE.Vector3(x,0,z)), 16, asphalt, "Southern industrial route");\n    this.addRoad([[-1600,-900],[-2200,-1350],[-2750,-1950],[-3150,-2550]].map(([x,z])=>new THREE.Vector3(x,0,z)),14,highway,"Westport connector");\n    this.addRoad([[1800,2100],[2300,2500],[2850,3050],[3450,3450]].map(([x,z])=>new THREE.Vector3(x,0,z)),14,highway,"East Ridge connector");
+    this.addRoad([[-3000,1800],[-1800,1400],[-500,1100],[700,1200],[1900,1900],[3200,2700]].map(([x,z]) => new THREE.Vector3(x,0,z)), 16, asphalt, "Southern industrial route");
+    this.addRoad([[-1600,-900],[-2200,-1350],[-2750,-1950],[-3150,-2550]].map(([x,z])=>new THREE.Vector3(x,0,z)),14,highway,"Westport connector");
+    this.addRoad([[1800,2100],[2300,2500],[2850,3050],[3450,3450]].map(([x,z])=>new THREE.Vector3(x,0,z)),14,highway,"East Ridge connector");
     for (let x = 500; x <= 2200; x += 260) this.addRoad([new THREE.Vector3(x,0,-500),new THREE.Vector3(x+35,0,400),new THREE.Vector3(x-20,0,1400)],12,asphalt,"Aurelia City avenue");
     for (let z = -400; z <= 1300; z += 260) this.addRoad([new THREE.Vector3(350,0,z),new THREE.Vector3(1250,0,z+20),new THREE.Vector3(2350,0,z-25)],12,asphalt,"Aurelia City street");
   }
