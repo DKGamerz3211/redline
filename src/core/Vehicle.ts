@@ -176,7 +176,6 @@ export class Vehicle {
       const local = new THREE.Vector3(wheel.x * 1.35, 0, wheel.z * 1.35).applyAxisAngle(new THREE.Vector3(0,1,0), this.root.rotation.y);
       return { wheel, height: groundHeight(next.x + local.x, next.z + local.z) };
     });
-    const average = (samples: typeof wheelSamples) => samples.reduce((sum, sample) => sum + sample.height, 0) / samples.length;
     // Four independent damped springs. Each wheel moves relative to the average
     // support plane, while the sprung chassis reacts to bumps and load transfer.
     // Vertical sprung-mass model: gravity pulls the chassis down; each tire
@@ -222,9 +221,12 @@ export class Vehicle {
     const rr = point(wheelSamples.find(s => !s.wheel.front && s.wheel.x > 0)!);
     const rightAxis = fr.clone().add(rr).sub(fl).sub(rl).normalize();
     const backAxis = rl.clone().add(rr).sub(fl).sub(fr).normalize();
-    const upAxis = new THREE.Vector3().crossVectors(rightAxis, backAxis).normalize();
+    // Build a right-handed orthonormal basis: +X right, +Y up, +Z rear.
+    // The previous cross-product order produced a reflected (negative-determinant)
+    // matrix, which Three.js cannot represent as a valid chassis rotation.
+    const upAxis = new THREE.Vector3().crossVectors(backAxis, rightAxis).normalize();
     if (upAxis.y < 0) upAxis.negate();
-    backAxis.crossVectors(upAxis, rightAxis).normalize();
+    backAxis.crossVectors(rightAxis, upAxis).normalize();
     const targetRotation = new THREE.Quaternion().setFromRotationMatrix(
       new THREE.Matrix4().makeBasis(rightAxis, upAxis, backAxis)
     );
