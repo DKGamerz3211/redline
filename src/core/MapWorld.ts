@@ -10,7 +10,8 @@ const ORIGIN_HEIGHT =
 
 function terrainHeight(x: number, z: number): number {
   const hills = Math.sin(x * 0.00115) * 34 + Math.cos(z * 0.00135) * 27 +
-    Math.sin((x + z) * 0.00072) * 22;
+    Math.sin((x + z) * 0.00072) * 22 + Math.sin(x * 0.0037 + z * 0.0021) * 5 +
+    Math.cos(z * 0.0044 - x * 0.0018) * 4;
   const highlands = Math.exp(-(((x + 900) ** 2) / 2_800_000 + ((z + 2700) ** 2) / 1_900_000)) * 260;
   const basin = Math.exp(-(((x - 2100) ** 2) / 3_000_000 + ((z - 1900) ** 2) / 2_000_000)) * -18;
   const coastalShelf = THREE.MathUtils.smoothstep(x, -3900, -2100) * 28;
@@ -134,7 +135,20 @@ export class MapWorld {
   private addBuilding(x:number,z:number,width:number,depth:number,height:number,color:string):void {
     const building = new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),new THREE.MeshStandardMaterial({color,roughness:.82,metalness:.12}));
     building.position.set(x,terrainHeight(x,z)+height/2,z); building.castShadow=true; building.receiveShadow=true;
-    building.name="Aurelia City building"; this.root.add(building); this.addCollider(x,z,width/2,depth/2,height);
+    building.name="Aurelia City building"; this.root.add(building);
+    const windowMat=new THREE.MeshStandardMaterial({color:"#a9c1ce",emissive:"#526b79",emissiveIntensity:.25,metalness:.2,roughness:.38});
+    const rows=Math.max(1,Math.min(5,Math.floor(height/13))),cols=Math.max(2,Math.min(5,Math.floor(width/9)));
+    const windows=new THREE.InstancedMesh(new THREE.BoxGeometry(Math.max(1.8,width*.12),Math.max(2,height*.075),.22),windowMat,rows*cols*2);
+    const dummy=new THREE.Object3D();let index=0;
+    for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+      const wy=terrainHeight(x,z)-height/2+height*(row+1)/(rows+1);
+      dummy.position.set(x-width/2+width*(col+1)/(cols+1),wy,z-depth/2-.13);dummy.updateMatrix();windows.setMatrixAt(index++,dummy.matrix);
+      dummy.position.z=z+depth/2+.13;dummy.updateMatrix();windows.setMatrixAt(index++,dummy.matrix);
+    }
+    windows.name="building facade windows";this.root.add(windows);
+    const rooftop=new THREE.Mesh(new THREE.BoxGeometry(width*.22,Math.max(1.5,height*.035),depth*.2),new THREE.MeshStandardMaterial({color:"#414a52",metalness:.3,roughness:.75}));
+    rooftop.position.set(x,terrainHeight(x,z)+height+.8,z);rooftop.castShadow=true;this.root.add(rooftop);
+    this.addCollider(x,z,width/2,depth/2,height);
     this.addStaticShadow(x,z,Math.max(width,depth)*0.72,Math.max(width,depth)*0.55);
   }
 
@@ -187,10 +201,11 @@ export class MapWorld {
   }
 
   private buildHighlands():void {
-    const mat=new THREE.MeshStandardMaterial({color:"#77766f",roughness:1}),random=seededRandom(99021);
-    for(let i=0;i<24;i++){const x=-2100+random()*2500,z=-3500+random()*1250,r=120+random()*260,h=r*(1.1+random());
+    const mat=new THREE.MeshStandardMaterial({color:"#77766f",roughness:1}),snow=new THREE.MeshStandardMaterial({color:"#d4d9d8",roughness:1}),random=seededRandom(99021);
+    for(let i=0;i<42;i++){const x=-2100+random()*2500,z=-3500+random()*1250,r=120+random()*260,h=r*(1.1+random());
       const hill=new THREE.Mesh(new THREE.ConeGeometry(r,h,7),mat);hill.position.set(x,terrainHeight(x,z)+h*.35,z);
-      hill.rotation.y=random()*Math.PI;hill.castShadow=true;hill.receiveShadow=true;hill.name="Highlands rock formation";this.root.add(hill);
+      hill.rotation.y=random()*Math.PI;hill.castShadow=true;hill.receiveShadow=true;hill.name="Highlands mountain formation";this.root.add(hill);
+      if(h>260){const cap=new THREE.Mesh(new THREE.ConeGeometry(r*.3,h*.25,7),snow);cap.position.set(x,terrainHeight(x,z)+h*.69,z);cap.castShadow=true;this.root.add(cap);}
       this.addCollider(x,z,r*.58,r*.58,h);this.addStaticShadow(x,z,r*.8,r*.65);}
   }
 
