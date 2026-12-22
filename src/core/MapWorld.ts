@@ -43,38 +43,38 @@ export class MapWorld {
     let hit = false;
     const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
     const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
-    // The car is an oriented box: test its sides, front/rear and both world axes
-    // against every obstacle. This footprint includes the tires and bumpers.
+    // Oriented-rectangle vs axis-aligned obstacle SAT. The footprint covers bumpers and all tires.
     for (let pass = 0; pass < 6; pass++) {
-      let best: { box: Collider; axisX: number; axisZ: number; depth: number; sign: number } | undefined;
+      let best: { axisX: number; axisZ: number; depth: number; sign: number } | undefined;
       let smallest = Infinity;
       for (const box of this.colliders) {
         if (position.y > box.maxY + 2.8 || position.y + 2.8 < box.minY) continue;
         const dx = position.x - box.x, dz = position.z - box.z;
         const axes: [number, number][] = [[1, 0], [0, 1], [rightX, rightZ], [forwardX, forwardZ]];
         let overlaps = true;
+        let localBest: { axisX: number; axisZ: number; depth: number; sign: number } | undefined;
+        let localSmallest = Infinity;
         for (const [ax, az] of axes) {
           const carRadius = halfWidth * Math.abs(ax * rightX + az * rightZ) +
             halfLength * Math.abs(ax * forwardX + az * forwardZ);
           const boxRadius = box.halfX * Math.abs(ax) + box.halfZ * Math.abs(az);
-          const distance = Math.abs(dx * ax + dz * az);
-          const penetration = carRadius + boxRadius - distance;
+          const projection = dx * ax + dz * az;
+          const penetration = carRadius + boxRadius - Math.abs(projection);
           if (penetration <= 0) { overlaps = false; break; }
-          if (penetration < smallest) {
-            smallest = penetration;
-            best = { box, axisX: ax, axisZ: az, depth: penetration, sign: (dx * ax + dz * az) >= 0 ? 1 : -1 };
+          if (penetration < localSmallest) {
+            localSmallest = penetration;
+            localBest = { axisX: ax, axisZ: az, depth: penetration, sign: projection >= 0 ? 1 : -1 };
           }
         }
-        if (!overlaps) {
-          // A separating axis was found; this obstacle is not intersecting the car.
-          if (best?.box === box) best = undefined;
+        if (overlaps && localBest && localSmallest < smallest) {
+          smallest = localSmallest;
+          best = localBest;
         }
       }
       if (!best) break;
-      position.x += best.axisX * best.sign * (best.depth + 0.035);
-      position.z += best.axisZ * best.sign * (best.depth + 0.035);
+      position.x += best.axisX * best.sign * (best.depth + .035);
+      position.z += best.axisZ * best.sign * (best.depth + .035);
       hit = true;
-      smallest = Infinity;
     }
     return hit;
   }
