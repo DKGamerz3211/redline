@@ -11,6 +11,10 @@ const keyNames:Record<string,string>={arrowup:"↑",arrowdown:"↓",arrowleft:"�
 const labels:Record<string,string>={throttle:"Throttle",reverse:"Reverse",steerLeft:"Steer left",steerRight:"Steer right",brake:"Brake",handbrake:"Handbrake",camera:"Cycle camera"};
 let currentBindings:Record<string,string>={throttle:"w",reverse:"s",steerLeft:"a",steerRight:"d",brake:"arrowdown",handbrake:" ",camera:"c"};
 function keyLabel(key:string):string{return keyNames[key]||key.toUpperCase();}
+function renderBindings(bindings:Record<string,string>):void{
+ currentBindings=bindings;
+ document.querySelectorAll<HTMLButtonElement>("[data-bind]").forEach(button=>{const action=button.dataset.bind||"";button.textContent=keyLabel(bindings[action]||"");});
+}
 function showPanel(open:boolean):void{controlCenter?.classList.toggle("open",open);controlCenter?.setAttribute("aria-hidden",String(!open));controlToggle?.setAttribute("aria-expanded",String(open));controlToggle?.classList.toggle("active",open);}
 controlToggle?.addEventListener("click",()=>showPanel(!controlCenter?.classList.contains("open")));
 controlClose?.addEventListener("click",()=>showPanel(false));
@@ -22,8 +26,7 @@ window.addEventListener("redline-rebind-state",(event)=>{
  if(bindHint)bindHint.textContent=action?("PRESS A KEY FOR "+(labels[action]||action.toUpperCase())+" · ESC TO CANCEL"):"Select a key to reassign it. Press ESC to cancel.";
 });
 window.addEventListener("redline-controls-updated",(event)=>{
- currentBindings=(event as CustomEvent<Record<string,string>>).detail;
- document.querySelectorAll<HTMLButtonElement>("[data-bind]").forEach(button=>{const action=button.dataset.bind||"";button.textContent=keyLabel(currentBindings[action]||"");});
+ renderBindings((event as CustomEvent<Record<string,string>>).detail);
 });
 sensitivity?.addEventListener("input",()=>{const value=Number(sensitivity.value);if(sensitivityValue)sensitivityValue.textContent=value.toFixed(2)+"×";window.dispatchEvent(new CustomEvent("redline-sensitivity",{detail:value}));});
 window.addEventListener("redline-sensitivity-updated",(event)=>{const value=(event as CustomEvent<number>).detail;if(sensitivity)sensitivity.value=String(value);if(sensitivityValue)sensitivityValue.textContent=value.toFixed(2)+"×";});
@@ -31,14 +34,15 @@ document.querySelectorAll<HTMLButtonElement>("[data-camera]").forEach(button=>bu
 window.addEventListener("redline-camera-mode",(event)=>{const mode=(event as CustomEvent<string>).detail;if(camera)camera.textContent=mode;document.querySelectorAll("[data-camera]").forEach(button=>button.classList.toggle("selected",button.getAttribute("data-camera")===mode));});
 el("reset-controls")?.addEventListener("click",()=>window.dispatchEvent(new Event("redline-reset-controls")));
 window.addEventListener("redline-telemetry",(event)=>{
- const d=(event as CustomEvent<{speed:number;camera:string;rpm:number;gear:number;engine:boolean;lights:boolean;bindings:Record<string,string>}>).detail;
+ const d=(event as CustomEvent<{speed:number;camera:string;rpm:number;gear:number;engine:boolean;lights:boolean;bindings:Record<string,string>;sensitivity:number}>).detail;
  if(speed)speed.textContent=Math.round(d.speed).toString().padStart(3,"0");
  if(camera)camera.textContent=d.camera;
  if(rpm)rpm.textContent=Math.round(d.rpm).toString().padStart(4,"0");
  if(gear)gear.textContent=String(d.gear);
  if(rpmFill)(rpmFill as HTMLElement).style.width=Math.min(100,d.rpm/8000*100)+"%";
  el("engine-indicator")?.classList.toggle("on",d.engine);el("light-indicator")?.classList.toggle("on",d.lights);
- if(d.bindings)currentBindings={...d.bindings};
+ if(d.bindings)renderBindings({...d.bindings});
+ if(typeof d.sensitivity==="number"&&sensitivity&&document.activeElement!==sensitivity){sensitivity.value=String(d.sensitivity);if(sensitivityValue)sensitivityValue.textContent=d.sensitivity.toFixed(2)+"×";}
 });
 canvas.addEventListener("pointerdown",()=>canvas.focus({preventScroll:true}));
 const game=new Game(canvas);
