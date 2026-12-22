@@ -47,7 +47,7 @@ export class InputController {
  private readonly onPointerDown=(e:PointerEvent):void=>{const canvas=document.getElementById("game-canvas");if(e.button!==2&&!(e.button===0&&e.target===canvas))return;this.dragActive=true;this.lastInteraction=performance.now();this.lastX=e.clientX;this.lastY=e.clientY;if(e.button===2)e.preventDefault();};
  private readonly onPointerUp=():void=>{this.dragActive=false;};
  private readonly onPointerMove=(e:PointerEvent):void=>{if(!this.dragActive)return;this.lastInteraction=performance.now();this.orbitDeltaX+=(e.clientX-this.lastX)*this.sensitivity;this.orbitDeltaY+=(e.clientY-this.lastY)*this.sensitivity;this.lastX=e.clientX;this.lastY=e.clientY;};
- private readonly onWheel=(e:WheelEvent):void=>{this.lastInteraction=performance.now();this.zoomDelta+=e.deltaY;};
+ private readonly onWheel=(e:WheelEvent):void=>{if((e.target as HTMLElement|null)?.closest("#control-center"))return;this.lastInteraction=performance.now();this.zoomDelta+=e.deltaY;};
  private readonly onContextMenu=(e:MouseEvent):void=>{if(this.dragActive)e.preventDefault();};
 }
 function clamp(value:number,min:number,max:number):number{return Math.max(min,Math.min(max,value));}
