@@ -171,37 +171,61 @@ export class Vehicle {
     this.root.position.x = next.x;
     this.root.position.z = next.z;
 
-    // Four independent tire contact samples keep the chassis supported across its whole wheelbase.
-    const wheelSamples = this.wheels.map(wheel => {
-      const local = new THREE.Vector3(wheel.x * 1.35, 0, wheel.z * 1.35).applyAxisAngle(new THREE.Vector3(0,1,0), this.root.rotation.y);
-      return { wheel, height: groundHeight(next.x + local.x, next.z + local.z) };
+    // Sample each tire's actual ground point. Ignore invalid terrain samples rather
+    // than allowing one bad height to poison the vehicle transform.
+    const wheelSamples = this.wheels.map((wheel, index) => {
+      const local = new THREE.Vector3(wheel.x * 1.35, 0, wheel.z * 1.35)
+        .applyAxisAngle(new THREE.Vector3(0, 1, 0), this.root.rotation.y);
+      const rawHeight = groundHeight(next.x + local.x, next.z + local.z);
+      const height = Number.isFinite(rawHeight) ? rawHeight : this.root.position.y - .5;
+      return { wheel, index, local, height };
     });
-    // Four independent damped springs. Each wheel moves relative to the average
-    // support plane, while the sprung chassis reacts to bumps and load transfer.
-    // Vertical sprung-mass model: gravity pulls the chassis down; each tire
-    // contributes an independent spring and damper force while it has contact.
-    const springK = 24, damperC = 4.8, restOffset = .48;
+
+    // Four real corner springs: each spring has its own compression velocity,
+    // so a single wheel hitting a bump does not instantly move every wheel.
+    const physicsDt = THREE.MathUtils.clamp(dt, 1 / 240, 1 / 20);
+    const springK = 31, damperC = 6.4, restOffset = .48;
     const vehicleScale = this.root.scale.y, tireRadius = .43 * vehicleScale;
-    let suspensionForce = 0;
+    const compressions = [0, 0, 0, 0];
+    const springForces = [0, 0, 0, 0];
     wheelSamples.forEach((sample, index) => {
       const wheelCenterY = sample.height + tireRadius;
-      const localWheelY = THREE.MathUtils.clamp((wheelCenterY - this.root.position.y) / vehicleScale, .12, .78);
+      const localWheelY = THREE.MathUtils.clamp(
+        (wheelCenterY - this.root.position.y) / vehicleScale, .12, .82
+      );
       const compression = localWheelY - restOffset;
-      const inContactRange = wheelCenterY - this.root.position.y >= .12;
-      const force = inContactRange ? Math.max(0, compression * springK - this.verticalVelocity * damperC) : 0;
-      suspensionForce += force;
-      sample.wheel.pivot.position.y = localWheelY;
+      const cornerVelocity = (compression - this.suspensionTravel[index]) / physicsDt;
+      const inContactRange = wheelCenterY - this.root.position.y >= .12 * vehicleScale;
+      const springForce = inContactRange
+        ? Math.max(0, compression * springK - cornerVelocity * damperC)
+        : 0;
+      compressions[index] = compression;
+      springForces[index] = springForce;
       this.suspensionTravel[index] = compression;
-      this.suspensionVelocity[index] = -this.verticalVelocity;
+      this.suspensionVelocity[index] = cornerVelocity;
+      sample.wheel.pivot.position.y = localWheelY;
     });
-    const verticalAcceleration = suspensionForce / 1.25 - 9.81;
-    this.verticalVelocity += verticalAcceleration * dt;
-    this.verticalVelocity = THREE.MathUtils.clamp(this.verticalVelocity, -32, 18);
-    this.root.position.y += this.verticalVelocity * dt;
 
-    // Hard chassis clearance constraint: suspension remains free to move, but
-    // the lower body shell may never pass through the sampled terrain surface.
-    // This is a safety floor for the simplified prototype, not a ground lock.
+    // Anti-roll bars resist abrupt left/right and front/rear chassis twist,
+    // while still allowing each corner to travel independently.
+    const antiRoll = (a: number, b: number, stiffness: number) => {
+      const force = (compressions[a] - compressions[b]) * stiffness;
+      springForces[a] -= force;
+      springForces[b] += force;
+    };
+    antiRoll(0, 1, 5.5);
+    antiRoll(2, 3, 5.5);
+    antiRoll(0, 2, 2.2);
+    antiRoll(1, 3, 2.2);
+
+    const suspensionForce = springForces.reduce((sum, force) => sum + Math.max(0, force), 0);
+    const verticalAcceleration = suspensionForce / 1.45 - 9.81;
+    this.verticalVelocity += verticalAcceleration * physicsDt;
+    this.verticalVelocity = THREE.MathUtils.clamp(this.verticalVelocity, -24, 15);
+    this.root.position.y += this.verticalVelocity * physicsDt;
+
+    // Keep a conservative floor under the entire wheel footprint. This catches
+    // sharp terrain discontinuities without flattening the chassis orientation.
     const lowestSafeRootY = Math.max(...wheelSamples.map(sample => sample.height)) - .29;
     if (this.root.position.y < lowestSafeRootY) {
       this.root.position.y = lowestSafeRootY;
