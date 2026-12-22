@@ -209,6 +209,15 @@ export class Vehicle {
     this.verticalVelocity = THREE.MathUtils.clamp(this.verticalVelocity, -32, 18);
     this.root.position.y += this.verticalVelocity * dt;
 
+    // Hard chassis clearance constraint: suspension remains free to move, but
+    // the lower body shell may never pass through the sampled terrain surface.
+    // This is a safety floor for the simplified prototype, not a ground lock.
+    const lowestSafeRootY = Math.max(...wheelSamples.map(sample => sample.height)) - .29;
+    if (this.root.position.y < lowestSafeRootY) {
+      this.root.position.y = lowestSafeRootY;
+      if (this.verticalVelocity < 0) this.verticalVelocity = 0;
+    }
+
     const longitudinalAcceleration = (this.speed - this.previousSpeed) / Math.max(dt, .001);
     this.previousSpeed = this.speed;
     const bumpInput = THREE.MathUtils.clamp((supportHeight - this.root.position.y - .0675) * 1.8, -.8, .8);
