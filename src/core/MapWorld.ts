@@ -104,7 +104,7 @@ export class MapWorld {
       const side = new THREE.Vector3().crossVectors(tangent, up).normalize();
       vertices.push(center.x - side.x * width / 2, center.y, center.z - side.z * width / 2,
         center.x + side.x * width / 2, center.y, center.z + side.z * width / 2);
-      if (i < segments) { const a = i * 2; indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      if (i < segments) { const a = i * 2; indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
