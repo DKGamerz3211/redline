@@ -1,14 +1,16 @@
 import * as THREE from "three";
+import { MapWorld } from "./MapWorld";
 import { Vehicle } from "./Vehicle";
 
 export class SceneManager {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1200);
+  readonly camera = new THREE.PerspectiveCamera(55, 1, 0.1, 9000);
   private readonly vehicle = new Vehicle();
+  private readonly map = new MapWorld();
 
   async initialize(): Promise<void> {
     this.scene.background = new THREE.Color("#9eabb8");
-    this.scene.fog = new THREE.Fog("#9eabb8", 85, 320);
+    this.scene.fog = new THREE.Fog("#9eabb8", 1800, 6800);
 
     this.camera.position.set(8.5, 5.2, 10.5);
     this.camera.lookAt(0, 0.7, 0);
@@ -17,29 +19,18 @@ export class SceneManager {
     this.scene.add(hemisphere);
 
     const sun = new THREE.DirectionalLight("#fff1dc", 3.2);
-    sun.position.set(-35, 55, 25);
+    sun.position.set(-350, 550, 250);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -45;
-    sun.shadow.camera.right = 45;
-    sun.shadow.camera.top = 45;
-    sun.shadow.camera.bottom = -45;
+    sun.shadow.camera.left = -180;
+    sun.shadow.camera.right = 180;
+    sun.shadow.camera.top = 180;
+    sun.shadow.camera.bottom = -180;
     sun.shadow.normalBias = 0.035;
     this.scene.add(sun);
 
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(500, 500),
-      new THREE.MeshStandardMaterial({ color: "#343b42", roughness: 0.96, metalness: 0.02 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    this.scene.add(ground);
-
-    const grid = new THREE.GridHelper(200, 80, "#82909c", "#59636d");
-    grid.position.y = 0.015;
-    this.scene.add(grid);
-
-    this.vehicle.root.position.y = 0.02;
+    this.scene.add(this.map.root);
+    this.vehicle.root.position.set(0, 0.02, 0);
     this.scene.add(this.vehicle.root);
   }
 
