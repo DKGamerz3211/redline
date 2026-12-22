@@ -8,7 +8,7 @@ export class Vehicle {
   private readonly wheels: Wheel[] = [];
   private speed = 0;
   private steering = 0;
-  private readonly brakeLights: THREE.MeshStandardMaterial;
+  private readonly brakeLights: THREE.MeshStandardMaterial;\n  private readonly hoodHinge = new THREE.Group();\n  private readonly trunkHinge = new THREE.Group();\n  private readonly doorHinges: THREE.Group[] = [];\n  private readonly headlights: THREE.Mesh[] = [];\n  private hoodAngle=0; private trunkAngle=0; private doorsAngle=0; private lightsOn=true; private engineOn=true;
 
   constructor() {
     this.root.name = "REDLINE prototype vehicle";
@@ -21,7 +21,7 @@ export class Vehicle {
     const head=new THREE.MeshStandardMaterial({color:"#e8f4ff",emissive:"#b9dfff",emissiveIntensity:1.8});
     this.brakeLights=new THREE.MeshStandardMaterial({color:"#8e0718",emissive:"#ff102d",emissiveIntensity:1.4});
     this.addBox("chassis",[1.92,.42,4.25],[0,.58,0],paint);
-    this.addBox("hood",[1.88,.22,1.12],[0,.86,-1.48],paint);
+    this.hoodHinge.position.set(0,.88,-2.02); this.root.add(this.hoodHinge);\n    const hood=new THREE.Mesh(new THREE.BoxGeometry(1.88,.22,1.12),paint); hood.position.set(0,0,.54); hood.castShadow=true; this.hoodHinge.add(hood);\n    this.addBox("trunk",[1.82,.2,.78],[0,.86,1.66],paint);
     this.addBox("front bumper",[1.96,.22,.18],[0,.43,-2.13],dark);
     this.addBox("rear bumper",[1.96,.22,.18],[0,.43,2.13],dark);
     this.addBox("roof",[1.52,.16,1.62],[0,1.68,.08],paint);
@@ -30,14 +30,14 @@ export class Vehicle {
       this.addBox("A pillar",[.09,.76,.12],[x,1.29,-.73],dark,.22);
       this.addBox("C pillar",[.1,.72,.13],[x,1.27,.83],dark,-.2);
       this.addBox("side skirt",[.1,.18,2.8],[x*1.18,.43,.05],dark);
-      this.addBox("side mirror",[.2,.13,.24],[x*1.22,1.2,-.72],paint);
+      this.addBox("side mirror",[.2,.13,.24],[x*1.22,1.2,-.72],paint);\n      const hinge=new THREE.Group(); hinge.position.set(x,1.08,-.72); this.root.add(hinge);\n      const door=new THREE.Mesh(new THREE.BoxGeometry(.08,.62,1.45),paint); door.position.set(x*.045,-.12,.72); door.castShadow=true; hinge.add(door);\n      const window=new THREE.Mesh(new THREE.BoxGeometry(.045,.38,1.28),glass); window.position.set(x*.045,.37,.72); hinge.add(window);\n      this.doorHinges.push(hinge);
     }
     this.addBox("front splitter",[2.02,.06,.32],[0,.29,-2.15],dark);
-    this.addBox("rear diffuser",[1.65,.12,.34],[0,.3,2.1],dark);
+    this.addBox("rear diffuser",[1.65,.12,.34],[0,.3,2.1],dark);\n    this.trunkHinge.position.set(0,.92,1.92); this.root.add(this.trunkHinge);\n    const trunkLid=new THREE.Mesh(new THREE.BoxGeometry(1.82,.2,.78),paint); trunkLid.position.set(0,0,-.26); trunkLid.castShadow=true; this.trunkHinge.add(trunkLid);
     this.addBox("rear spoiler",[1.72,.08,.28],[0,1.42,1.92],dark);
     for(const x of [-.62,.62]){
       this.addBox("spoiler support",[.08,.28,.08],[x,1.28,1.88],alloy);
-      this.addBox("headlight",[.48,.1,.08],[x,.82,-2.13],head);
+      this.headlights.push(this.addBox("headlight",[.48,.1,.08],[x,.82,-2.13],head));
       this.addBox("tail light",[.52,.12,.08],[x,.82,2.13],this.brakeLights);
       this.addBox("hood vent",[.28,.025,.42],[x*.72,.985,-1.48],dark);
     }
@@ -61,8 +61,8 @@ export class Vehicle {
   get currentSpeed():number{return Math.abs(this.speed)*3.6;}
 
   update(dt:number,input:InputController,groundHeight:(x:number,z:number)=>number,collide:(position:THREE.Vector3,radius:number)=>boolean):void{
-    const throttle=input.isDown("w","arrowup");
-    const reverse=input.isDown("s");
+    this.hoodAngle=THREE.MathUtils.damp(this.hoodAngle,input.functions.hood?-.92:0,5,dt);\n    this.trunkAngle=THREE.MathUtils.damp(this.trunkAngle,input.functions.trunk?.85:0,5,dt);\n    this.doorsAngle=THREE.MathUtils.damp(this.doorsAngle,input.functions.doors?-.78:0,5,dt);\n    this.hoodHinge.rotation.x=this.hoodAngle; this.trunkHinge.rotation.x=this.trunkAngle;\n    this.doorHinges.forEach((door,i)=>door.rotation.y=(i===0?-1:1)*this.doorsAngle);\n    this.lightsOn=input.functions.lights; this.headlights.forEach(light=>{light.visible=this.lightsOn;});\n    this.engineOn=input.functions.engine;\n    const throttle=this.engineOn&&input.isDown("w","arrowup");
+    const reverse=this.engineOn&&input.isDown("s");
     const brake=input.isDown("arrowdown");
     const handbrake=input.isDown(" ");
     const steer=(input.isDown("a","arrowleft")?1:0)-(input.isDown("d","arrowright")?1:0);
