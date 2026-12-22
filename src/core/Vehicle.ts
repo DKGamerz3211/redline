@@ -290,13 +290,15 @@ export class Vehicle {
     this.speed = THREE.MathUtils.clamp(this.speed, -13, 62);
 
     const speedRatio = THREE.MathUtils.clamp(Math.abs(this.speed) / 62, 0, 1);
-    const maxAngle = THREE.MathUtils.lerp(.52, .105, speedRatio);
-    this.steering = THREE.MathUtils.damp(this.steering, steer * maxAngle, 4.8, dt);
+    // Keep useful steering authority at speed while reducing full-lock angle progressively.
+    const maxAngle = THREE.MathUtils.lerp(.56, .19, speedRatio);
+    this.steering = THREE.MathUtils.damp(this.steering, steer * maxAngle, 8.5, dt);
     const wheelbase = 3.05;
-    // Limit cornering force to a believable tire-grip envelope instead of allowing
-    // the chassis to rotate faster than the tires can physically support.
+    // Bicycle-model yaw rate, limited by a realistic tire lateral-acceleration envelope.
+    // The old 9.2 m/s² cap made high-speed cornering unnecessarily reluctant.
     const requestedYawRate = (this.speed / wheelbase) * Math.tan(this.steering);
-    const maxYawRate = this.speed === 0 ? 0 : 9.2 / Math.max(Math.abs(this.speed), 1.5);
+    const lateralGripLimit = handbrake ? 7.5 : 12.5;
+    const maxYawRate = this.speed === 0 ? 0 : lateralGripLimit / Math.max(Math.abs(this.speed), 1.5);
     const yawRate = THREE.MathUtils.clamp(requestedYawRate, -maxYawRate, maxYawRate);
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.root.quaternion);
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.root.quaternion);
