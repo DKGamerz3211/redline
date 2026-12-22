@@ -119,7 +119,7 @@ export class Vehicle {
     this.trunkAngle=THREE.MathUtils.damp(this.trunkAngle,input.functions.trunk?.85:0,5,dt);
     this.doorsAngle=THREE.MathUtils.damp(this.doorsAngle,input.functions.doors?1.02:0,5,dt);
     this.hoodHinge.rotation.x=this.hoodAngle;this.trunkHinge.rotation.x=this.trunkAngle;
-    this.doorHinges.forEach((d,i)=>d.rotation.y=(i===0?1:-1)*this.doorsAngle);
+    this.doorHinges.forEach((d,i)=>d.rotation.y=(i===0?-1:1)*this.doorsAngle);
     this.headlights.forEach(h=>{h.visible=input.functions.lights;});
 
     const throttle=input.functions.engine&&input.isDown("w","arrowup");
