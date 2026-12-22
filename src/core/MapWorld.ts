@@ -106,6 +106,17 @@ export class MapWorld {
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
     geometry.setIndex(indices); geometry.computeVertexNormals();
     const road = new THREE.Mesh(geometry, material); road.name = name; road.receiveShadow = true; this.root.add(road);
+    const dashGeometry=new THREE.BoxGeometry(.18,.035,5.2);
+    const dashMaterial=new THREE.MeshStandardMaterial({color:"#d9d7c9",roughness:.85,emissive:"#242321",emissiveIntensity:.08});
+    const dashCount=Math.floor(segments/30);
+    const dashes=new THREE.InstancedMesh(dashGeometry,dashMaterial,dashCount);
+    const dummy=new THREE.Object3D();
+    for(let i=0;i<dashCount;i++){
+      const t=Math.min(.999,(i*30+12)/segments),p=curve.getPointAt(t),tangent=curve.getTangentAt(t).setY(0).normalize();
+      p.y=terrainHeight(p.x,p.z)+.29;
+      dummy.position.copy(p);dummy.rotation.set(0,Math.atan2(tangent.x,tangent.z),0);dummy.updateMatrix();dashes.setMatrixAt(i,dummy.matrix);
+    }
+    dashes.name=name+" lane dashes";this.root.add(dashes);
   }
 
   private buildRoadNetwork(): void {
