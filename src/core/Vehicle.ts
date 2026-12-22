@@ -171,17 +171,25 @@ export class Vehicle {
     const supportHeight = average(wheelSamples);
     // Four independent damped springs. Each wheel moves relative to the average
     // support plane, while the sprung chassis reacts to bumps and load transfer.
-    const springK = 58, damperC = 13.5, restOffset = .48;
+    // Vertical sprung-mass model: gravity pulls the chassis down; each tire
+    // contributes an independent spring and damper force while it has contact.
+    const springK = 24, damperC = 4.8, restOffset = .48, tireRadius = .43;
+    let suspensionForce = 0;
     wheelSamples.forEach((sample, index) => {
-      const localGroundOffset = (sample.height - supportHeight) / 1.35;
-      const targetTravel = THREE.MathUtils.clamp(localGroundOffset, -.3, .3);
-      const acceleration = (targetTravel - this.suspensionTravel[index]) * springK -
-        this.suspensionVelocity[index] * damperC;
-      this.suspensionVelocity[index] += acceleration * dt;
-      this.suspensionTravel[index] += this.suspensionVelocity[index] * dt;
-      this.suspensionTravel[index] = THREE.MathUtils.clamp(this.suspensionTravel[index], -.32, .32);
-      sample.wheel.pivot.position.y = restOffset + this.suspensionTravel[index];
+      const wheelCenterY = sample.height + tireRadius;
+      const localWheelY = THREE.MathUtils.clamp(wheelCenterY - this.root.position.y, .12, .78);
+      const compression = localWheelY - restOffset;
+      const inContactRange = wheelCenterY - this.root.position.y >= .12;
+      const force = inContactRange ? Math.max(0, compression * springK - this.verticalVelocity * damperC) : 0;
+      suspensionForce += force;
+      sample.wheel.pivot.position.y = localWheelY;
+      this.suspensionTravel[index] = compression;
+      this.suspensionVelocity[index] = -this.verticalVelocity;
     });
+    const verticalAcceleration = suspensionForce / 1.25 - 9.81;
+    this.verticalVelocity += verticalAcceleration * dt;
+    this.verticalVelocity = THREE.MathUtils.clamp(this.verticalVelocity, -32, 18);
+    this.root.position.y += this.verticalVelocity * dt;
 
     const longitudinalAcceleration = (this.speed - this.previousSpeed) / Math.max(dt, .001);
     this.previousSpeed = this.speed;
@@ -195,7 +203,7 @@ export class Vehicle {
 
     // Wheel contact defines the unsprung reference height. Chassis movement is
     // separate, so the body visibly compresses/rebounds instead of floating rigidly.
-    this.root.position.y = supportHeight - .0675;
+    // Do not pin the chassis to the terrain: gravity and suspension forces decide its height.
     const targetPitch = Math.atan2(rearY - frontY, 3.86) + loadTransfer;
     const targetRoll = Math.atan2(leftY - rightY, 2.75) -
       THREE.MathUtils.clamp(this.steering * this.speed * .0015, -.08, .08);
@@ -210,7 +218,7 @@ export class Vehicle {
       this.speed = 0;
       this.lateralVelocity = 0;
       this.crashShake = THREE.MathUtils.clamp(impactSpeed * .012, 0, .32);
-      this.verticalVelocity = Math.min(this.verticalVelocity, 0);
+      this.verticalVelocity = Math.max(this.verticalVelocity, 0) + Math.min(impactSpeed * .035, 2.8);
       window.dispatchEvent(new CustomEvent("redline-crash", { detail: { speed: impactSpeed * 3.6 } }));
     } else {
       this.root.rotation.y += yawRate * dt;
