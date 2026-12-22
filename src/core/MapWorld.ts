@@ -41,23 +41,19 @@ export class MapWorld {
   resolveCollision(position: THREE.Vector3, radius: number): boolean {
     let hit = false;
     for (const box of this.colliders) {
-      const dx = position.x - box.x, dz = position.z - box.z;
       if (position.y > box.maxY + 2 || position.y + 2 < box.minY) continue;
-      const closestX = THREE.MathUtils.clamp(dx, -box.halfX, box.halfX);
-      const closestZ = THREE.MathUtils.clamp(dz, -box.halfZ, box.halfZ);
-      const ox = dx - closestX, oz = dz - closestZ;
-      const distance = Math.hypot(ox, oz);
-      if (distance < radius) {
-        if (distance > 0.0001) {
-          const push = (radius - distance) / distance;
-          position.x += ox * push; position.z += oz * push;
-        } else if (Math.abs(dx / box.halfX) > Math.abs(dz / box.halfZ)) {
-          position.x += Math.sign(dx || 1) * (radius + box.halfX);
-        } else {
-          position.z += Math.sign(dz || 1) * (radius + box.halfZ);
-        }
-        hit = true;
+      const dx = position.x - box.x, dz = position.z - box.z;
+      const limitX = box.halfX + radius, limitZ = box.halfZ + radius;
+      if (Math.abs(dx) >= limitX || Math.abs(dz) >= limitZ) continue;
+      // Expanded-AABB response: move to the nearest outside face, never launch backward.
+      const penetrationX = limitX - Math.abs(dx);
+      const penetrationZ = limitZ - Math.abs(dz);
+      if (penetrationX < penetrationZ) {
+        position.x = box.x + Math.sign(dx || 1) * (limitX + 0.015);
+      } else {
+        position.z = box.z + Math.sign(dz || 1) * (limitZ + 0.015);
       }
+      hit = true;
     }
     return hit;
   }
