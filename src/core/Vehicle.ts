@@ -23,6 +23,7 @@ export class Vehicle {
   private readonly chassis = new THREE.Group();
   private readonly suspensionTravel = [0, 0, 0, 0];
   private readonly suspensionVelocity = [0, 0, 0, 0];
+  private readonly suspensionVisuals: { spring: THREE.Mesh; damper: THREE.Mesh; group: THREE.Group }[] = [];
   private chassisHeave = 0;
   private chassisHeaveVelocity = 0;
   private previousSpeed = 0;
@@ -87,6 +88,42 @@ export class Vehicle {
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .35, 16), dark);
       hub.rotation.z = Math.PI / 2; pivot.add(hub);
       this.wheels.push({ pivot, front: z < 0, x, z });
+
+      // Exposed double-wishbone-inspired hardware: a helical coil-over,
+      // damper body, and paired control links at each corner.
+      const rig = new THREE.Group();
+      rig.name = (z < 0 ? "front" : "rear") + (x < 0 ? " left" : " right") + " suspension assembly";
+      const coilPoints: THREE.Vector3[] = [];
+      for (let i = 0; i <= 84; i++) {
+        const t = i / 84, angle = t * Math.PI * 2 * 7;
+        coilPoints.push(new THREE.Vector3(Math.cos(angle) * .105, (t - .5) * .76, Math.sin(angle) * .105));
+      }
+      const coilCurve = new THREE.CatmullRomCurve3(coilPoints);
+      const spring = new THREE.Mesh(new THREE.TubeGeometry(coilCurve, 168, .026, 7, false),
+        new THREE.MeshStandardMaterial({ color: "#c3cbd1", metalness: .88, roughness: .24 }));
+      spring.name = "steel coil spring"; spring.castShadow = true; rig.add(spring);
+      const damper = new THREE.Mesh(new THREE.CylinderGeometry(.065, .065, .78, 12),
+        new THREE.MeshStandardMaterial({ color: "#4d5963", metalness: .82, roughness: .3 }));
+      damper.name = "hydraulic shock absorber"; damper.castShadow = true; rig.add(damper);
+      const piston = new THREE.Mesh(new THREE.CylinderGeometry(.027, .027, .36, 10),
+        new THREE.MeshStandardMaterial({ color: "#e0e4e7", metalness: .94, roughness: .2 }));
+      piston.position.y = .28; rig.add(piston);
+      const armMat = new THREE.MeshStandardMaterial({ color: "#65717b", metalness: .78, roughness: .34 });
+      const addLink = (a: THREE.Vector3, b: THREE.Vector3, radius: number) => {
+        const delta = b.clone().sub(a);
+        const link = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, delta.length(), 10), armMat);
+        link.position.copy(a).add(b).multiplyScalar(.5);
+        link.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+        link.castShadow = true; rig.add(link);
+      };
+      addLink(new THREE.Vector3(x * .56, .25, z - .18), new THREE.Vector3(x * .98, .34, z), .055);
+      addLink(new THREE.Vector3(x * .56, .25, z + .18), new THREE.Vector3(x * .98, .34, z), .055);
+      const hub = new THREE.Mesh(new THREE.SphereGeometry(.105, 12, 10),
+        new THREE.MeshStandardMaterial({ color: "#9aa5ad", metalness: .86, roughness: .26 }));
+      hub.position.set(x * .98, .34, z); rig.add(hub);
+      rig.position.set(x * .74, .72, z);
+      this.root.add(rig);
+      this.suspensionVisuals.push({ spring, damper, group: rig });
     }
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 32),
       new THREE.MeshBasicMaterial({ color: "#080d12", transparent: true, opacity: .22, depthWrite: false }));
@@ -208,6 +245,13 @@ export class Vehicle {
       this.suspensionTravel[index] = compression;
       this.suspensionVelocity[index] = cornerVelocity;
       sample.wheel.pivot.position.y = localWheelY;
+      const visual = this.suspensionVisuals[index];
+      if (visual) {
+        const strutLength = THREE.MathUtils.clamp((1.04 - localWheelY) / .76, .72, 1.28);
+        visual.group.position.y = (1.04 + localWheelY) * .5;
+        visual.spring.scale.y = strutLength;
+        visual.damper.scale.y = strutLength;
+      }
     });
 
     // Anti-roll bars resist abrupt left/right and front/rear chassis twist,
