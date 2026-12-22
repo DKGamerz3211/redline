@@ -236,7 +236,7 @@ export class Vehicle {
 
   get currentSpeed(): number { return Math.abs(this.speed) * 3.6; }
 
-  update(dt: number, input: InputController, groundHeight: (x: number, z: number) => number, collide: (position: THREE.Vector3, radius: number) => boolean): void {
+  update(dt: number, input: InputController, groundHeight: (x: number, z: number) => number, collide: (position: THREE.Vector3, yaw: number, halfWidth: number, halfLength: number) => boolean): void {
     this.hoodAngle = THREE.MathUtils.damp(this.hoodAngle, input.functions.hood ? -.92 : 0, 5, dt);
     this.trunkAngle = THREE.MathUtils.damp(this.trunkAngle, input.functions.trunk ? .85 : 0, 5, dt);
     this.doorsAngle = THREE.MathUtils.damp(this.doorsAngle, input.functions.doors ? 1.02 : 0, 5, dt);
@@ -266,23 +266,44 @@ export class Vehicle {
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.root.quaternion);
     const grip = handbrake ? .35 : 5.8;
     this.lateralVelocity = THREE.MathUtils.damp(this.lateralVelocity, steer * this.speed * .018, grip, dt);
-    const next = this.root.position.clone().addScaledVector(forward, this.speed * dt).addScaledVector(right, this.lateralVelocity * dt);
-    const frontY = (groundHeight(next.x + right.x * .99 + forward.x * 1.4, next.z + right.z * .99 + forward.z * 1.4) + groundHeight(next.x - right.x * .99 + forward.x * 1.4, next.z - right.z * .99 + forward.z * 1.4)) * .5;
-    const rearY = (groundHeight(next.x + right.x * .99 - forward.x * 1.4, next.z + right.z * .99 - forward.z * 1.4) + groundHeight(next.x - right.x * .99 - forward.x * 1.4, next.z - right.z * .99 - forward.z * 1.4)) * .5;
-    const leftY = (groundHeight(next.x - right.x * .99, next.z - right.z * .99) + groundHeight(next.x - right.x * .99 - forward.x * 1.4, next.z - right.z * .99 - forward.z * 1.4)) * .5;
-    const rightY = (groundHeight(next.x + right.x * .99, next.z + right.z * .99) + groundHeight(next.x + right.x * .99 - forward.x * 1.4, next.z + right.z * .99 - forward.z * 1.4)) * .5;
-    const targetHeight = (frontY + rearY) * .5;
-    this.verticalVelocity += ((targetHeight - this.root.position.y) * 24 - this.verticalVelocity * 8) * dt;
-    this.root.position.y += this.verticalVelocity * dt;
-    this.suspensionPitch = THREE.MathUtils.damp(this.suspensionPitch, Math.atan2(rearY - frontY, 2.8), 5, dt);
-    this.suspensionRoll = THREE.MathUtils.damp(this.suspensionRoll, Math.atan2(leftY - rightY, 2), 5, dt);
-    this.body.rotation.x = this.suspensionPitch;
-    this.body.rotation.z = this.suspensionRoll + this.crashShake;
-    this.crashShake = THREE.MathUtils.damp(this.crashShake, 0, 7, dt);
-
-    const impact = collide(next, 1.65);
+    const start = this.root.position.clone();
+    const destination = start.clone().addScaledVector(forward, this.speed * dt).addScaledVector(right, this.lateralVelocity * dt);
+    // Sweep the full vehicle footprint along its travel path to avoid tunnelling at speed.
+    const halfWidth = 1.65, halfLength = 3.2;
+    const travel = destination.distanceTo(start);
+    const steps = Math.max(1, Math.ceil(travel / .45));
+    const next = start.clone();
+    let impact = false;
+    for (let step = 1; step <= steps; step++) {
+      next.lerpVectors(start, destination, step / steps);
+      if (collide(next, this.root.rotation.y, halfWidth, halfLength)) { impact = true; break; }
+    }
     this.root.position.x = next.x;
     this.root.position.z = next.z;
+
+    // Four independent tire contact samples keep the chassis supported across its whole wheelbase.
+    const wheelSamples = this.wheels.map(wheel => {
+      const local = new THREE.Vector3(wheel.x * 1.35, 0, wheel.z * 1.35).applyAxisAngle(new THREE.Vector3(0,1,0), this.root.rotation.y);
+      return { wheel, height: groundHeight(next.x + local.x, next.z + local.z) };
+    });
+    const front = wheelSamples.filter(sample => sample.wheel.front);
+    const rear = wheelSamples.filter(sample => !sample.wheel.front);
+    const left = wheelSamples.filter(sample => sample.wheel.x < 0);
+    const rightSide = wheelSamples.filter(sample => sample.wheel.x > 0);
+    const average = (samples: typeof wheelSamples) => samples.reduce((sum, sample) => sum + sample.height, 0) / samples.length;
+    const frontY = average(front), rearY = average(rear);
+    const leftY = average(left), rightY = average(rightSide);
+    const targetHeight = average(wheelSamples) - .0675;
+    this.verticalVelocity += ((targetHeight - this.root.position.y) * 34 - this.verticalVelocity * 10) * dt;
+    this.root.position.y += this.verticalVelocity * dt;
+    this.suspensionPitch = THREE.MathUtils.damp(this.suspensionPitch, Math.atan2(rearY - frontY, 3.86), 7, dt);
+    this.suspensionRoll = THREE.MathUtils.damp(this.suspensionRoll, Math.atan2(leftY - rightY, 2.75), 7, dt);
+    this.body.rotation.x = this.suspensionPitch;
+    this.body.rotation.z = this.suspensionRoll + this.crashShake;
+    for (const sample of wheelSamples) {
+      sample.wheel.pivot.position.y = .48 + (sample.height - average(wheelSamples)) / 1.35;
+    }
+    this.crashShake = THREE.MathUtils.damp(this.crashShake, 0, 7, dt);
     if (impact) {
       const impactSpeed = Math.abs(this.speed);
       this.speed = 0;
