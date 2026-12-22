@@ -52,11 +52,11 @@ export class SceneManager {
     const p=this.vehicle.root.position;
     const forward=new THREE.Vector3(0,0,-1).applyQuaternion(this.vehicle.root.quaternion);
     if(this.input.cameraMode==="HOOD"){
-      this.camera.position.copy(p).add(new THREE.Vector3(0,1.55,0)).addScaledVector(forward,-.65);
-      this.cameraTarget.copy(p).addScaledVector(forward,18).add(new THREE.Vector3(0,1.2,0));
+      this.camera.position.copy(p).add(new THREE.Vector3(0,2.25,0)).addScaledVector(forward,-1.15);
+      this.cameraTarget.copy(p).addScaledVector(forward,28).add(new THREE.Vector3(0,1.5,0));
     }else if(this.input.cameraMode==="COCKPIT"){
-      this.camera.position.copy(p).add(new THREE.Vector3(0,1.38,0)).addScaledVector(forward,.15);
-      this.cameraTarget.copy(p).addScaledVector(forward,22).add(new THREE.Vector3(0,1.25,0));
+      this.camera.position.copy(p).add(new THREE.Vector3(0,1.72,0)).addScaledVector(forward,.72);
+      this.cameraTarget.copy(p).addScaledVector(forward,32).add(new THREE.Vector3(0,1.7,0));
     }else{
       const cinematic=this.input.cameraMode==="CINEMATIC";
       const freeOrbit=this.input.cameraMode==="ORBIT";
