@@ -213,10 +213,10 @@ export class Vehicle {
       springForces[a] -= force;
       springForces[b] += force;
     };
-    antiRoll(0, 1, 5.5);
-    antiRoll(2, 3, 5.5);
-    antiRoll(0, 2, 2.2);
-    antiRoll(1, 3, 2.2);
+    antiRoll(0, 2, 5.5);
+    antiRoll(1, 3, 5.5);
+    antiRoll(0, 1, 2.2);
+    antiRoll(2, 3, 2.2);
 
     const suspensionForce = springForces.reduce((sum, force) => sum + Math.max(0, force), 0);
     const verticalAcceleration = suspensionForce / 1.45 - 9.81;
