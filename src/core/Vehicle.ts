@@ -246,6 +246,14 @@ export class Vehicle {
     const targetOrientation = new THREE.Quaternion().setFromUnitVectors(
       new THREE.Vector3(0, 1, 0), terrainNormal
     );
+    const longitudinalAcceleration = (this.speed - this.previousSpeed) / Math.max(dt, .001);
+    this.previousSpeed = this.speed;
+    const loadPitch = THREE.MathUtils.clamp(-longitudinalAcceleration * .0035, -.055, .055);
+    const cornerRoll = THREE.MathUtils.clamp(-this.steering * this.speed * .0012, -.045, .045);
+    const dynamicTilt = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(loadPitch, 0, cornerRoll + this.crashShake, "XYZ")
+    );
+    targetOrientation.multiply(dynamicTilt);
     this.chassis.quaternion.slerp(targetOrientation, 1 - Math.exp(-12 * dt));
 
     // Average suspension travel carries the sprung body with the wheel hubs.
@@ -258,13 +266,6 @@ export class Vehicle {
     this.chassisHeave += this.chassisHeaveVelocity * dt;
     this.chassis.position.y = .88 + suspensionSag * .9 + this.chassisHeave;
 
-    // Weight transfer adds a small pitch/roll response on top of the terrain plane.
-    const longitudinalAcceleration = (this.speed - this.previousSpeed) / Math.max(dt, .001);
-    this.previousSpeed = this.speed;
-    const loadPitch = THREE.MathUtils.clamp(-longitudinalAcceleration * .0035, -.055, .055);
-    const cornerRoll = THREE.MathUtils.clamp(-this.steering * this.speed * .0012, -.045, .045);
-    this.chassis.rotateX(loadPitch);
-    this.chassis.rotateZ(cornerRoll + this.crashShake);
     this.crashShake = THREE.MathUtils.damp(this.crashShake, 0, 7, dt);
     if (impact) {
       const impactSpeed = Math.abs(this.speed);
