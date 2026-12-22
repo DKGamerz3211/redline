@@ -13,7 +13,10 @@ export class SceneManager {
   private cameraPitch=.24;
   private cameraDistance=13;
   private readonly cameraTarget=new THREE.Vector3();
-  private readonly desiredCameraPosition=new THREE.Vector3();\n  private readonly defaultYaw=Math.PI*.25;\n  private readonly defaultPitch=.24;\n  private readonly defaultDistance=13;
+  private readonly desiredCameraPosition=new THREE.Vector3();
+  private readonly defaultYaw=Math.PI*.25;
+  private readonly defaultPitch=.24;
+  private readonly defaultDistance=13;
 
   async initialize():Promise<void>{
     this.scene.background=new THREE.Color("#91a8bd");
@@ -41,7 +44,12 @@ export class SceneManager {
     this.cameraYaw-=pointer.x*.003;
     this.cameraPitch=THREE.MathUtils.clamp(this.cameraPitch+pointer.y*.002,-.12,.9);
     this.cameraDistance=THREE.MathUtils.clamp(this.cameraDistance+pointer.zoom*.012,4,38);
-    if(this.input.idleSeconds>4 && (this.input.cameraMode==="CHASE"||this.input.cameraMode==="ORBIT")){\n      this.cameraYaw=THREE.MathUtils.damp(this.cameraYaw,this.defaultYaw,1.35,dt);\n      this.cameraPitch=THREE.MathUtils.damp(this.cameraPitch,this.defaultPitch,1.35,dt);\n      this.cameraDistance=THREE.MathUtils.damp(this.cameraDistance,this.defaultDistance,1.35,dt);\n    }\n    const p=this.vehicle.root.position;
+    if(this.input.idleSeconds>4 && (this.input.cameraMode==="CHASE"||this.input.cameraMode==="ORBIT")){
+      this.cameraYaw=THREE.MathUtils.damp(this.cameraYaw,this.defaultYaw,1.35,dt);
+      this.cameraPitch=THREE.MathUtils.damp(this.cameraPitch,this.defaultPitch,1.35,dt);
+      this.cameraDistance=THREE.MathUtils.damp(this.cameraDistance,this.defaultDistance,1.35,dt);
+    }
+    const p=this.vehicle.root.position;
     const forward=new THREE.Vector3(0,0,-1).applyQuaternion(this.vehicle.root.quaternion);
     if(this.input.cameraMode==="HOOD"){
       this.camera.position.copy(p).add(new THREE.Vector3(0,1.55,0)).addScaledVector(forward,-.65);
