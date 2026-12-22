@@ -28,6 +28,9 @@ export class Vehicle {
   private chassisHeave = 0;
   private chassisHeaveVelocity = 0;
   private previousSpeed = 0;
+  private engineRpm = 900;
+  private gear = 1;
+  private shiftCooldown = 0;
 
   constructor() {
     this.root.name = "REDLINE GT-RS coupe";
@@ -116,7 +119,21 @@ export class Vehicle {
     const brake = input.isDown("arrowdown");
     const handbrake = input.isDown(" ");
     const steer = (input.isDown("a", "arrowleft") ? 1 : 0) - (input.isDown("d", "arrowright") ? 1 : 0);
-    if (throttle) this.speed += 10.8 * dt;
+    // Simple automatic powertrain: six forward ratios, idle RPM, a torque
+    // curve, and a short shift delay rather than a constant arcade acceleration.
+    const absoluteSpeed = Math.abs(this.speed);
+    const gearCeilings = [0, 12, 21, 31, 42, 53, 62];
+    this.shiftCooldown = Math.max(0, this.shiftCooldown - dt);
+    if (this.shiftCooldown === 0 && this.gear < 6 && absoluteSpeed > gearCeilings[this.gear] * .94) {
+      this.gear++; this.shiftCooldown = .28;
+    } else if (this.shiftCooldown === 0 && this.gear > 1 && absoluteSpeed < gearCeilings[this.gear - 1] * .68) {
+      this.gear--; this.shiftCooldown = .22;
+    }
+    const rpmFraction = THREE.MathUtils.clamp(absoluteSpeed / gearCeilings[this.gear], 0, 1);
+    const targetRpm = throttle ? 1050 + rpmFraction * 5950 : 850 + rpmFraction * 1750;
+    this.engineRpm = THREE.MathUtils.damp(this.engineRpm, targetRpm, throttle ? 4.5 : 7, dt);
+    const torqueCurve = .72 + .28 * Math.sin(THREE.MathUtils.clamp(this.engineRpm / 7000, 0, 1) * Math.PI);
+    if (throttle && !brake) this.speed += 12.2 * torqueCurve * (1 - absoluteSpeed / 68) * dt;
     if (reverse) this.speed -= 6.2 * dt;
     if (brake) this.speed = THREE.MathUtils.damp(this.speed, 0, 9, dt);
     if (handbrake) this.speed = THREE.MathUtils.damp(this.speed, 0, 2.4, dt);
