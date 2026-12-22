@@ -33,229 +33,63 @@ export class Vehicle {
     this.root.name = "REDLINE GT-RS coupe";
     this.root.scale.setScalar(1.35);
 
-    const paint = new THREE.MeshPhysicalMaterial({ color: "#b90e2d", metalness: .72, roughness: .2, clearcoat: 1, clearcoatRoughness: .1 });
-    const carbon = new THREE.MeshStandardMaterial({ color: "#11161b", metalness: .55, roughness: .34 });
-    const glass = new THREE.MeshPhysicalMaterial({ color: "#172b3a", metalness: .22, roughness: .12, transparent: true, opacity: .86, clearcoat: 1 });
-    const rubber = new THREE.MeshStandardMaterial({ color: "#080a0d", roughness: .94 });
-    const alloy = new THREE.MeshStandardMaterial({ color: "#aebbc5", metalness: .92, roughness: .2 });
-    const interior = new THREE.MeshStandardMaterial({ color: "#171d23", roughness: .78 });
-    const leather = new THREE.MeshStandardMaterial({ color: "#343b42", roughness: .82 });
-    const bright = new THREE.MeshStandardMaterial({ color: "#f4f8ff", emissive: "#d8efff", emissiveIntensity: 2.1 });
-    const redLamp = new THREE.MeshStandardMaterial({ color: "#a5081c", emissive: "#ff102e", emissiveIntensity: 1.5 });
-    this.brakeLights = redLamp;
+    const paint = new THREE.MeshStandardMaterial({ color: "#a80d24", metalness: .48, roughness: .34 });
+    const dark = new THREE.MeshStandardMaterial({ color: "#10151b", metalness: .35, roughness: .55 });
+    const glass = new THREE.MeshStandardMaterial({ color: "#142b3b", metalness: .18, roughness: .2 });
+    const rubber = new THREE.MeshStandardMaterial({ color: "#090b0e", roughness: .96 });
+    const alloy = new THREE.MeshStandardMaterial({ color: "#89949c", metalness: .82, roughness: .28 });
+    const lamp = new THREE.MeshStandardMaterial({ color: "#e8f3ff", emissive: "#b9dfff", emissiveIntensity: 1.8 });
+    const tail = new THREE.MeshStandardMaterial({ color: "#a20b1b", emissive: "#ff1028", emissiveIntensity: 1.5 });
+    this.brakeLights = tail;
 
-    this.body.name = "suspended vehicle body";
-    // Rotate the sprung chassis around its center of mass, not around the road plane.
-    // This prevents the body from swinging through the ground when it pitches or rolls.
-    this.chassis.name = "suspension-mounted chassis";
+    this.body.name = "simple sprung body";
+    this.chassis.name = "spring-mounted chassis";
     this.chassis.position.y = .88;
     this.body.position.y = -.88;
     this.chassis.add(this.body);
     this.root.add(this.chassis);
 
-    const box = (
-      name: string,
-      size: [number, number, number],
-      pos: [number, number, number],
-      mat: THREE.Material,
-      parent: THREE.Group = this.body,
-      bevel = false
-    ) => {
-      const geometry = bevel
-        ? new THREE.BoxGeometry(...size, 2, 0.08, 0.08)
-        : new THREE.BoxGeometry(...size);
-      const mesh = new THREE.Mesh(geometry, mat);
-      mesh.name = name;
-      mesh.position.set(...pos);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      parent.add(mesh);
-      return mesh;
+    const box = (name: string, size: [number, number, number], pos: [number, number, number],
+      mat: THREE.Material, parent: THREE.Group = this.body) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), mat);
+      mesh.name = name; mesh.position.set(...pos); mesh.castShadow = true; mesh.receiveShadow = true;
+      parent.add(mesh); return mesh;
     };
 
-    // Sculpted body shell: tapered nose, wider shoulders, pinched cabin and haunches.
-    // This replaces the old rectangular slab that made the vehicle look like a toy brick.
-    const bodyProfile = new THREE.Shape();
-    bodyProfile.moveTo(-.78, .43);
-    bodyProfile.lineTo(.78, .43);
-    bodyProfile.lineTo(.94, .55);
-    bodyProfile.lineTo(1.0, .78);
-    bodyProfile.lineTo(.91, .99);
-    bodyProfile.lineTo(.72, 1.08);
-    bodyProfile.lineTo(-.72, 1.08);
-    bodyProfile.lineTo(-.91, .99);
-    bodyProfile.lineTo(-1.0, .78);
-    bodyProfile.lineTo(-.94, .55);
-    bodyProfile.close();
-    const shellGeometry = new THREE.ExtrudeGeometry(bodyProfile, {
-      depth: 4.35, bevelEnabled: true, bevelSegments: 3,
-      steps: 1, bevelSize: .075, bevelThickness: .065, curveSegments: 8
-    });
-    shellGeometry.translate(0, 0, -2.175);
-    shellGeometry.computeVertexNormals();
-    const shell = new THREE.Mesh(shellGeometry, paint);
-    shell.name = "continuous rounded coupe body shell";
-    shell.castShadow = true; shell.receiveShadow = true; this.body.add(shell);
-    box("rigid floor pan", [1.78, .16, 4.18], [0, .47, 0], carbon);
-    box("central transmission tunnel", [.38, .22, 2.1], [0, .64, .15], carbon);
-    box("front lower valance", [2.02, .2, .24], [0, .48, -2.27], carbon);
-    box("rear diffuser", [1.72, .18, .34], [0, .43, 2.18], carbon);
-    box("front splitter", [2.12, .07, .4], [0, .34, -2.28], carbon);
-    box("rear bumper insert", [1.72, .22, .18], [0, .56, 2.24], carbon);
-
-    // Long bonnet and rear deck sit on real hinges; the underside is visible when opened.
-    this.hoodHinge.position.set(0, 1.02, -2.08);
-    this.hoodHinge.name = "front-hinged bonnet";
-    this.body.add(this.hoodHinge);
-    box("bonnet outer skin", [1.88, .12, 1.48], [0, 0, .72], paint, this.hoodHinge, true);
-    box("bonnet inner liner", [1.58, .035, 1.15], [0, -.085, .72], carbon, this.hoodHinge);
-    for (const x of [-.62, .62]) {
-      box("bonnet reinforcement rib", [.07, .045, 1.05], [x, -.11, .72], alloy, this.hoodHinge);
-      box("bonnet vent", [.24, .035, .42], [x * .72, .075, .68], carbon, this.hoodHinge);
+    // Clean, simple coupe silhouette while the driving physics are developed.
+    box("lower body shell", [1.92, .52, 4.15], [0, .77, 0], paint);
+    box("front hood", [1.82, .12, 1.35], [0, 1.08, -1.35], paint);
+    box("rear deck", [1.82, .12, .82], [0, 1.08, 1.62], paint);
+    box("cabin", [1.58, .76, 1.92], [0, 1.43, .12], dark);
+    box("windshield", [1.42, .58, .055], [0, 1.48, -.88], glass).rotation.x = -.22;
+    box("rear glass", [1.4, .52, .055], [0, 1.48, 1.12], glass).rotation.x = .24;
+    box("roof", [1.48, .12, .94], [0, 1.84, .12], paint);
+    for (const x of [-.79, .79]) {
+      box("side window", [.045, .48, 1.35], [x, 1.49, .12], glass);
+      box("side sill", [.12, .18, 2.8], [x * 1.16, .53, 0], dark);
+      box("front headlight", [.42, .12, .06], [x * .72, .91, -2.1], lamp);
+      box("rear tail light", [.42, .12, .06], [x * .72, .92, 2.1], tail);
     }
+    box("front bumper", [2.02, .22, .22], [0, .52, -2.12], dark);
+    box("rear bumper", [2.02, .22, .22], [0, .52, 2.12], dark);
+    box("front grille", [.9, .2, .035], [0, .7, -2.14], dark);
 
-    this.trunkHinge.position.set(0, .99, 2.12);
-    this.trunkHinge.name = "rear-hinged deck lid";
-    this.body.add(this.trunkHinge);
-    box("rear deck outer skin", [1.82, .12, .86], [0, 0, -.4], paint, this.trunkHinge, true);
-    box("rear deck underside liner", [1.5, .035, .62], [0, -.085, -.4], carbon, this.trunkHinge);
-    for (const x of [-.58, .58]) box("deck hinge reinforcement", [.07, .05, .35], [x, -.11, -.5], alloy, this.trunkHinge);
-
-    // Detailed engine bay and cargo well are fixed to the chassis, not the lids.
-    box("engine bay recess", [1.72, .1, 1.22], [0, .94, -1.38], carbon);
-    box("transverse engine block", [.88, .4, .82], [0, 1.08, -1.38], new THREE.MeshStandardMaterial({ color: "#505b64", metalness: .76, roughness: .34 }));
-    box("engine intake plenum", [.58, .14, .46], [0, 1.34, -1.4], alloy);
-    box("intake lettering plate", [.34, .025, .2], [0, 1.425, -1.4], carbon);
-    for (const x of [-.62, .62]) {
-      box("strut tower", [.22, .28, .22], [x, 1.1, -1.68], alloy);
-      box("engine hose", [.1, .1, .68], [x * .58, 1.14, -1.2], carbon);
-      box("engine bay brace", [.07, .07, 1.25], [x * .7, 1.28, -1.38], alloy);
+    for (const x of [-1.02, 1.02]) for (const z of [-1.42, 1.42]) {
+      const pivot = new THREE.Group();
+      pivot.name = z < 0 ? "front steering wheel" : "rear wheel";
+      pivot.position.set(x, .48, z);
+      this.root.add(pivot);
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, .32, 32), rubber);
+      tire.rotation.z = Math.PI / 2; tire.castShadow = true; pivot.add(tire);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(.27, .27, .34, 24), alloy);
+      rim.rotation.z = Math.PI / 2; pivot.add(rim);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .35, 16), dark);
+      hub.rotation.z = Math.PI / 2; pivot.add(hub);
+      this.wheels.push({ pivot, front: z < 0, x, z });
     }
-    box("front radiator", [1.36, .25, .12], [0, .76, -2.02], alloy);
-    box("radiator fan housing", [.68, .12, .12], [0, .77, -1.91], carbon);
-    box("cargo well", [1.5, .1, .68], [0, .91, 1.57], carbon);
-    const spare = new THREE.Mesh(new THREE.TorusGeometry(.28, .1, 10, 28), rubber);
-    spare.name = "spare tire";
-    spare.rotation.x = Math.PI / 2;
-    spare.position.set(0, 1.06, 1.57);
-    this.body.add(spare);
-    box("spare wheel center", [.22, .1, .22], [0, 1.07, 1.57], alloy);
-
-    // Low roof and greenhouse with angled front/rear glass.
-    box("roof panel", [1.48, .14, 1.55], [0, 1.91, .08], paint, this.body, true);
-    box("windshield", [1.49, .72, .09], [0, 1.49, -.82], glass).rotation.x = -.22;
-    box("rear window", [1.42, .58, .09], [0, 1.48, 1.0], glass).rotation.x = .28;
-    box("left side glass", [.055, .56, 1.55], [-.78, 1.53, .08], glass);
-    box("right side glass", [.055, .56, 1.55], [.78, 1.53, .08], glass);
-    for (const x of [-.8, .8]) {
-      box("front A pillar", [.1, .78, .13], [x, 1.52, -.82], carbon).rotation.x = -.22;
-      box("rear C pillar", [.12, .72, .15], [x, 1.5, .91], carbon).rotation.x = .28;
-      box("rocker panel", [.14, .2, 2.85], [x * 1.18, .51, .02], carbon);
-      box("side mirror stem", [.08, .18, .18], [x * 1.16, 1.43, -.78], carbon);
-      box("side mirror housing", [.23, .14, .3], [x * 1.25, 1.5, -.8], paint, this.body, true);
-    }
-
-    // Four outward-opening doors with inner cards, handles and glass.
-    for (const x of [-.99, .99]) {
-      const hinge = new THREE.Group();
-      hinge.name = x < 0 ? "left door hinge" : "right door hinge";
-      hinge.position.set(x, 1.12, -.7);
-      this.body.add(hinge);
-      box("door outer skin", [.1, .62, 1.42], [0, -.12, .72], paint, hinge, true);
-      box("door inner card", [.055, .46, 1.25], [-x * .055, -.12, .72], interior, hinge);
-      box("door window glass", [.045, .38, 1.23], [0, .37, .72], glass, hinge);
-      box("door window frame", [.07, .07, 1.35], [0, .59, .72], carbon, hinge);
-      box("door handle", [.055, .055, .2], [x * .08, .13, 1.22], alloy, hinge);
-      box("door armrest", [.08, .08, .62], [-x * .04, -.02, .8], carbon, hinge);
-      this.doorHinges.push(hinge);
-    }
-
-    // Cockpit: seats, dashboard, steering wheel, instruments and center stack.
-    box("dashboard beam", [1.48, .22, .3], [0, 1.3, -.72], interior);
-    box("instrument binnacle", [.72, .22, .2], [-.38, 1.48, -.76], carbon);
-    box("center infotainment screen", [.42, .25, .055], [.22, 1.45, -.79], new THREE.MeshStandardMaterial({ color: "#101b23", emissive: "#17384a", emissiveIntensity: .5, metalness: .2 }));
-    box("center console", [.48, .28, 1.12], [0, .99, .08], interior);
-    box("gear selector", [.12, .23, .13], [.18, 1.23, -.04], alloy);
-    box("front footwell", [1.25, .12, .72], [0, .73, -.15], carbon);
-    for (const x of [-.47, .47]) {
-      box("front seat cushion", [.62, .2, .65], [x, 1.0, -.02], leather, this.body, true);
-      box("front seat back", [.62, .78, .2], [x, 1.39, .29], leather, this.body, true);
-      box("seat headrest", [.42, .25, .2], [x, 1.88, .3], leather, this.body, true);
-      box("rear seat cushion", [.58, .16, .48], [x, 1.0, 1.15], leather);
-      box("rear seat back", [.58, .48, .16], [x, 1.28, 1.4], leather);
-    }
-    const steering = new THREE.Mesh(new THREE.TorusGeometry(.24, .035, 10, 28), carbon);
-    steering.name = "steering wheel";
-    steering.position.set(-.47, 1.47, -.48);
-    steering.rotation.y = .22;
-    this.body.add(steering);
-    box("steering column", [.09, .09, .34], [-.47, 1.34, -.37], alloy);
-
-    // Lighting, grille, vents, exhausts and aero details.
-    box("front grille", [1.05, .24, .06], [0, .68, -2.25], carbon);
-    for (let i = 0; i < 7; i++) box("grille horizontal slat", [.96, .018, .025], [0, .59 + i * .03, -2.29], alloy);
-    for (const x of [-.7, .7]) {
-      this.headlights.push(box("LED headlamp housing", [.48, .16, .12], [x, .94, -2.22], carbon));
-      box("LED light strip", [.36, .045, .035], [x, .97, -2.29], bright);
-      box("rear tail lamp housing", [.52, .14, .08], [x, .98, 2.22], carbon);
-      box("rear LED signature", [.44, .06, .04], [x, .99, 2.27], redLamp);
-      box("front fender vent", [.3, .035, .26], [x * 1.02, 1.0, -1.5], carbon);
-      box("rear fender vent", [.25, .035, .22], [x * 1.02, 1.0, 1.48], carbon);
-      // Wheel arches are left open and clean; no flat black slabs across the tire openings.
-    }
-    for (const x of [-.62, .62]) {
-      const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(.085, .1, .2, 16), alloy);
-      exhaust.name = "dual exhaust tip";
-      exhaust.rotation.x = Math.PI / 2;
-      exhaust.position.set(x, .43, 2.29);
-      this.body.add(exhaust);
-    }
-    box("rear aero wing", [1.7, .09, .28], [0, 1.55, 1.98], carbon);
-    for (const x of [-.62, .62]) box("rear wing support", [.07, .28, .09], [x, 1.39, 1.94], alloy);
-
-    // Proper wheel assemblies: steering knuckles at the front, fixed hubs at rear.
-    for (const x of [-1.02, 1.02]) {
-      for (const z of [-1.43, 1.43]) {
-        const pivot = new THREE.Group();
-        pivot.name = z < 0 ? "front steering knuckle" : "rear wheel hub";
-        pivot.position.set(x, .48, z);
-        this.root.add(pivot);
-        const tire = new THREE.Mesh(new THREE.CylinderGeometry(.43, .43, .32, 48), rubber);
-        tire.name = "performance tire";
-        tire.rotation.z = Math.PI / 2;
-        tire.castShadow = true;
-        pivot.add(tire);
-        const sidewall = new THREE.Mesh(new THREE.CylinderGeometry(.34, .34, .326, 40), carbon);
-        sidewall.rotation.z = Math.PI / 2;
-        pivot.add(sidewall);
-        const rim = new THREE.Mesh(new THREE.CylinderGeometry(.275, .275, .34, 36), alloy);
-        rim.name = "alloy wheel";
-        rim.rotation.z = Math.PI / 2;
-        pivot.add(rim);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(.095, .095, .35, 24), carbon);
-        hub.rotation.z = Math.PI / 2;
-        pivot.add(hub);
-        for (let spoke = 0; spoke < 10; spoke++) {
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(.035, .37, .045), alloy);
-          bar.rotation.x = Math.PI * 2 * spoke / 10;
-          pivot.add(bar);
-        }
-        const brakeDisc = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .025, 32), alloy);
-        brakeDisc.rotation.z = Math.PI / 2;
-        brakeDisc.position.x = x > 0 ? -.08 : .08;
-        pivot.add(brakeDisc);
-        const caliper = new THREE.Mesh(new THREE.BoxGeometry(.1, .22, .13), new THREE.MeshStandardMaterial({ color: "#c52b37", metalness: .35, roughness: .4 }));
-        caliper.position.set(x > 0 ? -.17 : .17, .06, .08);
-        pivot.add(caliper);
-        this.wheels.push({ pivot, front: z < 0, x, z });
-      }
-    }
-
-    const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: "#080d12", transparent: true, opacity: .28, depthWrite: false }));
-    shadow.name = "vehicle contact shadow";
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.set(0, .025, 0);
-    shadow.scale.set(1.8, 2.8, 1);
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 32),
+      new THREE.MeshBasicMaterial({ color: "#080d12", transparent: true, opacity: .22, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = .015; shadow.scale.set(1.65, 2.45, 1);
     this.root.add(shadow);
 
     this.root.traverse(object => {
