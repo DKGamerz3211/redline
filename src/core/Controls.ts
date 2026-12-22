@@ -4,7 +4,7 @@ export type VehicleFunctions = { hood:boolean; trunk:boolean; lights:boolean; do
 export class InputController {
   private readonly pressed=new Set<string>();
   private dragActive=false; private lastX=0; private lastY=0;
-  orbitDeltaX=0; orbitDeltaY=0; zoomDelta=0;
+  orbitDeltaX=0; orbitDeltaY=0; zoomDelta=0;\n  private lastInteraction=performance.now();\n  get idleSeconds():number{return (performance.now()-this.lastInteraction)/1000;}
   cameraMode:CameraMode="CHASE";
   readonly functions:VehicleFunctions={hood:false,trunk:false,lights:false,doors:false,engine:true};
   private readonly modes:CameraMode[]=["CHASE","HOOD","COCKPIT","CINEMATIC","ORBIT"];
@@ -42,7 +42,7 @@ export class InputController {
   private readonly onKeyDown=(e:KeyboardEvent):void=>{
     const key=e.key.toLowerCase();
     if(["w","a","s","d"," ","arrowup","arrowdown","arrowleft","arrowright","c","1","2","3","4","5"].includes(key))e.preventDefault();
-    this.pressed.add(key);
+    this.lastInteraction=performance.now();\n    this.pressed.add(key);
     if(e.repeat)return;
     if(key==="c")this.cycleCamera();
     else if(key>="1"&&key<="5")this.toggleFunction(key);
@@ -52,15 +52,15 @@ export class InputController {
   private readonly onPointerDown=(e:PointerEvent):void=>{
     const canvas=document.getElementById("game-canvas");
     if(e.button!==2 && !(e.button===0 && e.target===canvas))return;
-    this.dragActive=true;this.lastX=e.clientX;this.lastY=e.clientY;
+    this.dragActive=true;this.lastInteraction=performance.now();this.lastX=e.clientX;this.lastY=e.clientY;
     if(e.button===2)e.preventDefault();
   };
   private readonly onPointerUp=():void=>{this.dragActive=false;};
   private readonly onPointerMove=(e:PointerEvent):void=>{
     if(!this.dragActive)return;
-    this.orbitDeltaX+=e.clientX-this.lastX;this.orbitDeltaY+=e.clientY-this.lastY;
+    this.lastInteraction=performance.now();\n    this.orbitDeltaX+=e.clientX-this.lastX;this.orbitDeltaY+=e.clientY-this.lastY;
     this.lastX=e.clientX;this.lastY=e.clientY;
   };
-  private readonly onWheel=(e:WheelEvent):void=>{this.zoomDelta+=e.deltaY;};
+  private readonly onWheel=(e:WheelEvent):void=>{this.lastInteraction=performance.now();this.zoomDelta+=e.deltaY;};
   private readonly onContextMenu=(e:MouseEvent):void=>{if(this.dragActive)e.preventDefault();};
 }
