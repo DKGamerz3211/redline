@@ -300,15 +300,17 @@ export class Vehicle {
     const average = (samples: typeof wheelSamples) => samples.reduce((sum, sample) => sum + sample.height, 0) / samples.length;
     const frontY = average(front), rearY = average(rear);
     const leftY = average(left), rightY = average(rightSide);
-    const targetHeight = average(wheelSamples) - .0675;
-    this.verticalVelocity += ((targetHeight - this.root.position.y) * 34 - this.verticalVelocity * 10) * dt;
-    this.root.position.y += this.verticalVelocity * dt;
+    // Keep the chassis above the highest tire contact so no wheel can be buried.
+    const supportHeight = Math.max(...wheelSamples.map(sample => sample.height));
+    const targetHeight = supportHeight - .0675;
+    this.verticalVelocity = 0;
+    this.root.position.y = targetHeight;
     this.suspensionPitch = THREE.MathUtils.damp(this.suspensionPitch, Math.atan2(rearY - frontY, 3.86), 7, dt);
     this.suspensionRoll = THREE.MathUtils.damp(this.suspensionRoll, Math.atan2(leftY - rightY, 2.75), 7, dt);
     this.body.rotation.x = this.suspensionPitch;
     this.body.rotation.z = this.suspensionRoll + this.crashShake;
     for (const sample of wheelSamples) {
-      sample.wheel.pivot.position.y = .48 + (sample.height - average(wheelSamples)) / 1.35;
+      sample.wheel.pivot.position.y = .48 + (sample.height - supportHeight) / 1.35;
     }
     this.crashShake = THREE.MathUtils.damp(this.crashShake, 0, 7, dt);
     if (impact) {
