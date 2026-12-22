@@ -2,7 +2,6 @@ import * as THREE from "three";
 
 const WORLD_SIZE = 8000;
 const TERRAIN_SEGMENTS = 256;
-
 const ORIGIN_HEIGHT =
   27 +
   Math.exp(-((900 ** 2) / 2_800_000 + (2700 ** 2) / 1_900_000)) * 260 +
@@ -10,9 +9,7 @@ const ORIGIN_HEIGHT =
   28;
 
 function terrainHeight(x: number, z: number): number {
-  const hills =
-    Math.sin(x * 0.00115) * 34 +
-    Math.cos(z * 0.00135) * 27 +
+  const hills = Math.sin(x * 0.00115) * 34 + Math.cos(z * 0.00135) * 27 +
     Math.sin((x + z) * 0.00072) * 22;
   const highlands = Math.exp(-(((x + 900) ** 2) / 2_800_000 + ((z + 2700) ** 2) / 1_900_000)) * 260;
   const basin = Math.exp(-(((x - 2100) ** 2) / 3_000_000 + ((z - 1900) ** 2) / 2_000_000)) * -18;
@@ -22,26 +19,51 @@ function terrainHeight(x: number, z: number): number {
 
 function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
-  return () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
+  return () => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
 }
+
+type Collider = { x: number; z: number; halfX: number; halfZ: number; minY: number; maxY: number };
 
 export class MapWorld {
   readonly root = new THREE.Group();
   private readonly random = seededRandom(731942);
+  private readonly colliders: Collider[] = [];
 
   constructor() {
     this.root.name = "Aurelia open world · 8 km × 8 km";
-    this.buildTerrain();
-    this.buildOcean();
-    this.buildRoadNetwork();
-    this.buildCity();
-    this.buildIndustrialBasin();
-    this.buildHighlands();
-    this.buildVegetation();
-    this.buildLandmarks();
+    this.buildTerrain(); this.buildOcean(); this.buildRoadNetwork();
+    this.buildCity(); this.buildIndustrialBasin(); this.buildHighlands();
+    this.buildVegetation(); this.buildLandmarks();
+  }
+
+  heightAt(x: number, z: number): number { return terrainHeight(x, z); }
+
+  resolveCollision(position: THREE.Vector3, radius: number): boolean {
+    let hit = false;
+    for (const box of this.colliders) {
+      const dx = position.x - box.x, dz = position.z - box.z;
+      if (position.y > box.maxY + 2 || position.y + 2 < box.minY) continue;
+      const closestX = THREE.MathUtils.clamp(dx, -box.halfX, box.halfX);
+      const closestZ = THREE.MathUtils.clamp(dz, -box.halfZ, box.halfZ);
+      const ox = dx - closestX, oz = dz - closestZ;
+      const distance = Math.hypot(ox, oz);
+      if (distance < radius) {
+        if (distance > 0.0001) {
+          const push = (radius - distance) / distance;
+          position.x += ox * push; position.z += oz * push;
+        } else if (Math.abs(dx / box.halfX) > Math.abs(dz / box.halfZ)) {
+          position.x += Math.sign(dx || 1) * (radius + box.halfX);
+        } else {
+          position.z += Math.sign(dz || 1) * (radius + box.halfZ);
+        }
+        hit = true;
+      }
+    }
+    return hit;
+  }
+
+  private addCollider(x: number, z: number, halfX: number, halfZ: number, height: number): void {
+    this.colliders.push({ x, z, halfX, halfZ, minY: terrainHeight(x, z), maxY: terrainHeight(x, z) + height });
   }
 
   private buildTerrain(): void {
@@ -49,248 +71,111 @@ export class MapWorld {
     geometry.rotateX(-Math.PI / 2);
     const positions = geometry.attributes.position as THREE.BufferAttribute;
     const colors: number[] = [];
-    const low = new THREE.Color("#4e6250");
-    const high = new THREE.Color("#777d6b");
-    const rock = new THREE.Color("#77756d");
-
+    const low = new THREE.Color("#4e6250"), high = new THREE.Color("#777d6b"), rock = new THREE.Color("#77756d");
     for (let i = 0; i < positions.count; i++) {
-      const x = positions.getX(i);
-      const z = positions.getZ(i);
-      const y = terrainHeight(x, z);
+      const x = positions.getX(i), z = positions.getZ(i), y = terrainHeight(x, z);
       positions.setY(i, y);
-
-      const altitude = THREE.MathUtils.clamp((y + 20) / 280, 0, 1);
-      const color = low.clone().lerp(high, altitude);
+      const color = low.clone().lerp(high, THREE.MathUtils.clamp((y + 20) / 280, 0, 1));
       if (y > 145) color.lerp(rock, THREE.MathUtils.clamp((y - 145) / 150, 0, 0.65));
       colors.push(color.r, color.g, color.b);
     }
-
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     geometry.computeVertexNormals();
-    const terrain = new THREE.Mesh(
-      geometry,
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 })
-    );
-    terrain.receiveShadow = true;
-    terrain.name = "Aurelia terrain · 64 km²";
-    this.root.add(terrain);
+    const terrain = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+    terrain.receiveShadow = true; terrain.name = "Aurelia terrain · 64 km²"; this.root.add(terrain);
   }
 
   private buildOcean(): void {
-    const ocean = new THREE.Mesh(
-      new THREE.PlaneGeometry(3400, 9000),
-      new THREE.MeshStandardMaterial({ color: "#24536b", roughness: 0.28, metalness: 0.18 })
-    );
-    ocean.rotation.x = -Math.PI / 2;
-    ocean.position.set(-4300, 5, 0);
-    ocean.name = "Aurelia western ocean";
-    this.root.add(ocean);
-
-    const coast = new THREE.Mesh(
-      new THREE.PlaneGeometry(900, 8000),
-      new THREE.MeshStandardMaterial({ color: "#b5a17c", roughness: 1 })
-    );
-    coast.rotation.x = -Math.PI / 2;
-    coast.position.set(-2550, 0.4, 0);
-    this.root.add(coast);
+    const ocean = new THREE.Mesh(new THREE.PlaneGeometry(3400, 9000),
+      new THREE.MeshStandardMaterial({ color: "#24536b", roughness: 0.28, metalness: 0.18 }));
+    ocean.rotation.x = -Math.PI / 2; ocean.position.set(-4300, 5, 0); ocean.name = "Aurelia western ocean"; this.root.add(ocean);
+    const coast = new THREE.Mesh(new THREE.PlaneGeometry(900, 8000),
+      new THREE.MeshStandardMaterial({ color: "#b5a17c", roughness: 1 }));
+    coast.rotation.x = -Math.PI / 2; coast.position.set(-2550, 0.4, 0); this.root.add(coast);
   }
 
   private addRoad(points: THREE.Vector3[], width: number, material: THREE.Material, name: string): void {
-    const curve = new THREE.CatmullRomCurve3(points);
-    const segments = Math.max(100, points.length * 70);
-    const vertices: number[] = [];
-    const indices: number[] = [];
-    const up = new THREE.Vector3(0, 1, 0);
-
+    const curve = new THREE.CatmullRomCurve3(points), segments = Math.max(100, points.length * 70);
+    const vertices: number[] = [], indices: number[] = [], up = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i <= segments; i++) {
-      const t = i / segments;
-      const center = curve.getPointAt(t);
-      center.y = terrainHeight(center.x, center.z) + 0.08;
+      const t = i / segments, center = curve.getPointAt(t);
+      center.y = terrainHeight(center.x, center.z) + 0.22;
       const tangent = curve.getTangentAt(t).setY(0).normalize();
       const side = new THREE.Vector3().crossVectors(tangent, up).normalize();
-      vertices.push(
-        center.x - side.x * width / 2, center.y, center.z - side.z * width / 2,
-        center.x + side.x * width / 2, center.y, center.z + side.z * width / 2
-      );
-      if (i < segments) {
-        const a = i * 2;
-        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-      }
+      vertices.push(center.x - side.x * width / 2, center.y, center.z - side.z * width / 2,
+        center.x + side.x * width / 2, center.y, center.z + side.z * width / 2);
+      if (i < segments) { const a = i * 2; indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     }
-
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    const road = new THREE.Mesh(geometry, material);
-    road.name = name;
-    road.receiveShadow = true;
-    road.position.y += 0.04;
-    this.root.add(road);
+    geometry.setIndex(indices); geometry.computeVertexNormals();
+    const road = new THREE.Mesh(geometry, material); road.name = name; road.receiveShadow = true; this.root.add(road);
   }
 
   private buildRoadNetwork(): void {
     const asphalt = new THREE.MeshStandardMaterial({ color: "#292e33", roughness: 0.88 });
     const highway = new THREE.MeshStandardMaterial({ color: "#24292e", roughness: 0.82 });
-    const main = [
-      new THREE.Vector3(-3600, 0, -1700),
-      new THREE.Vector3(-2600, 0, -1200),
-      new THREE.Vector3(-1500, 0, -900),
-      new THREE.Vector3(-300, 0, -300),
-      new THREE.Vector3(900, 0, 200),
-      new THREE.Vector3(2100, 0, 900),
-      new THREE.Vector3(3500, 0, 1600)
-    ];
-    this.addRoad(main, 22, highway, "Coastal Highway · main route");
-    this.addRoad([
-      new THREE.Vector3(-1500, 0, -3600),
-      new THREE.Vector3(-900, 0, -2400),
-      new THREE.Vector3(0, 0, -1400),
-      new THREE.Vector3(900, 0, -500),
-      new THREE.Vector3(1600, 0, 800),
-      new THREE.Vector3(2100, 0, 2300),
-      new THREE.Vector3(2700, 0, 3600)
-    ], 14, asphalt, "Highlands descent");
-    this.addRoad([
-      new THREE.Vector3(-3000, 0, 1800),
-      new THREE.Vector3(-1800, 0, 1400),
-      new THREE.Vector3(-500, 0, 1100),
-      new THREE.Vector3(700, 0, 1200),
-      new THREE.Vector3(1900, 0, 1900),
-      new THREE.Vector3(3200, 0, 2700)
-    ], 16, asphalt, "Southern industrial route");
+    this.addRoad([[-3600,-1700],[-2600,-1200],[-1500,-900],[-300,-300],[900,200],[2100,900],[3500,1600]].map(([x,z]) => new THREE.Vector3(x,0,z)), 22, highway, "Coastal Highway");
+    this.addRoad([[-1500,-3600],[-900,-2400],[0,-1400],[900,-500],[1600,800],[2100,2300],[2700,3600]].map(([x,z]) => new THREE.Vector3(x,0,z)), 14, asphalt, "Highlands descent");
+    this.addRoad([[-3000,1800],[-1800,1400],[-500,1100],[700,1200],[1900,1900],[3200,2700]].map(([x,z]) => new THREE.Vector3(x,0,z)), 16, asphalt, "Southern industrial route");
+    for (let x = 500; x <= 2200; x += 260) this.addRoad([new THREE.Vector3(x,0,-500),new THREE.Vector3(x+35,0,400),new THREE.Vector3(x-20,0,1400)],12,asphalt,"Aurelia City avenue");
+    for (let z = -400; z <= 1300; z += 260) this.addRoad([new THREE.Vector3(350,0,z),new THREE.Vector3(1250,0,z+20),new THREE.Vector3(2350,0,z-25)],12,asphalt,"Aurelia City street");
+  }
 
-    // Aurelia City street grid.
-    for (let x = 500; x <= 2200; x += 260) {
-      this.addRoad([
-        new THREE.Vector3(x, 0, -500),
-        new THREE.Vector3(x + 35, 0, 400),
-        new THREE.Vector3(x - 20, 0, 1400)
-      ], 12, asphalt, "Aurelia City avenue");
-    }
-    for (let z = -400; z <= 1300; z += 260) {
-      this.addRoad([
-        new THREE.Vector3(350, 0, z),
-        new THREE.Vector3(1250, 0, z + 20),
-        new THREE.Vector3(2350, 0, z - 25)
-      ], 12, asphalt, "Aurelia City street");
+  private addBuilding(x:number,z:number,width:number,depth:number,height:number,color:string):void {
+    const building = new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),new THREE.MeshStandardMaterial({color,roughness:.82,metalness:.12}));
+    building.position.set(x,terrainHeight(x,z)+height/2,z); building.castShadow=true; building.receiveShadow=true;
+    building.name="Aurelia City building"; this.root.add(building); this.addCollider(x,z,width/2,depth/2,height);
+    this.addStaticShadow(x,z,Math.max(width,depth)*0.72,Math.max(width,depth)*0.55);
+  }
+
+  private addStaticShadow(x:number,z:number,width:number,depth:number):void {
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(1,16),new THREE.MeshBasicMaterial({color:"#111820",transparent:true,opacity:.22,depthWrite:false}));
+    shadow.rotation.x=-Math.PI/2; shadow.position.set(x,terrainHeight(x,z)+.12,z); shadow.scale.set(width,depth,1); shadow.name="baked-style static shadow"; this.root.add(shadow);
+  }
+
+  private buildCity():void {
+    const palette=["#747d85","#8b8c86","#5d6873","#a19b8d","#68757b"], random=seededRandom(2481);
+    for(let x=520;x<=2250;x+=125) for(let z=-450;z<=1320;z+=125) {
+      if(random()<.18) continue;
+      const px=x+(random()-.5)*34,pz=z+(random()-.5)*34,height=12+random()*70;
+      this.addBuilding(px,pz,55+random()*35,55+random()*35,height,palette[Math.floor(random()*palette.length)]);
     }
   }
 
-  private addBuilding(x: number, z: number, width: number, depth: number, height: number, color: string): void {
-    const building = new THREE.Mesh(
-      new THREE.BoxGeometry(width, height, depth),
-      new THREE.MeshStandardMaterial({ color, roughness: 0.82, metalness: 0.12 })
-    );
-    building.position.set(x, terrainHeight(x, z) + height / 2, z);
-    building.castShadow = true;
-    building.receiveShadow = true;
-    building.name = "Aurelia City building";
-    this.root.add(building);
+  private buildIndustrialBasin():void {
+    const concrete=new THREE.MeshStandardMaterial({color:"#777d80",roughness:.9}),metal=new THREE.MeshStandardMaterial({color:"#9aa1a5",metalness:.72,roughness:.38});
+    for(let i=0;i<12;i++){const x=1900+(i%4)*210,z=1850+Math.floor(i/4)*230,w=new THREE.Mesh(new THREE.BoxGeometry(150,24,105),concrete);
+      w.position.set(x,terrainHeight(x,z)+12,z);w.castShadow=true;this.root.add(w);this.addCollider(x,z,75,52.5,24);this.addStaticShadow(x,z,110,80);}
+    for(let i=0;i<7;i++){const x=1750+i*125,z=2650+(i%2)*100,t=new THREE.Mesh(new THREE.CylinderGeometry(24,24,42,24),metal);
+      t.position.set(x,terrainHeight(x,z)+21,z);t.castShadow=true;this.root.add(t);this.addCollider(x,z,24,24,42);this.addStaticShadow(x,z,36,30);}
   }
 
-  private buildCity(): void {
-    const palette = ["#747d85", "#8b8c86", "#5d6873", "#a19b8d", "#68757b"];
-    const random = seededRandom(2481);
-    for (let x = 520; x <= 2250; x += 125) {
-      for (let z = -450; z <= 1320; z += 125) {
-        if (random() < 0.18) continue;
-        const px = x + (random() - 0.5) * 34;
-        const pz = z + (random() - 0.5) * 34;
-        const height = 12 + random() * 70;
-        this.addBuilding(px, pz, 55 + random() * 35, 55 + random() * 35, height, palette[Math.floor(random() * palette.length)]);
-      }
-    }
+  private buildHighlands():void {
+    const mat=new THREE.MeshStandardMaterial({color:"#77766f",roughness:1}),random=seededRandom(99021);
+    for(let i=0;i<24;i++){const x=-2100+random()*2500,z=-3500+random()*1250,r=120+random()*260,h=r*(1.1+random());
+      const hill=new THREE.Mesh(new THREE.ConeGeometry(r,h,7),mat);hill.position.set(x,terrainHeight(x,z)+h*.35,z);
+      hill.rotation.y=random()*Math.PI;hill.castShadow=true;hill.receiveShadow=true;hill.name="Highlands rock formation";this.root.add(hill);
+      this.addCollider(x,z,r*.58,r*.58,h);this.addStaticShadow(x,z,r*.8,r*.65);}
   }
 
-  private buildIndustrialBasin(): void {
-    const concrete = new THREE.MeshStandardMaterial({ color: "#777d80", roughness: 0.9 });
-    const metal = new THREE.MeshStandardMaterial({ color: "#9aa1a5", metalness: 0.72, roughness: 0.38 });
-    for (let i = 0; i < 12; i++) {
-      const x = 1900 + (i % 4) * 210;
-      const z = 1850 + Math.floor(i / 4) * 230;
-      const warehouse = new THREE.Mesh(new THREE.BoxGeometry(150, 24, 105), concrete);
-      warehouse.position.set(x, terrainHeight(x, z) + 12, z);
-      warehouse.castShadow = true;
-      this.root.add(warehouse);
+  private buildVegetation():void {
+    const trunkMat=new THREE.MeshStandardMaterial({color:"#514338",roughness:1}),crownMat=new THREE.MeshStandardMaterial({color:"#304d39",roughness:1});
+    const trunkGeo=new THREE.CylinderGeometry(.7,1.1,8,6),crownGeo=new THREE.ConeGeometry(5.5,18,7);
+    const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,420),crowns=new THREE.InstancedMesh(crownGeo,crownMat,420),o=new THREE.Object3D(),random=this.random;let count=0;
+    for(let i=0;i<420;i++){const x=-3700+random()*7200,z=-3900+random()*7600;
+      if((x>350&&x<2400&&z> -550&&z<1450)||(x>1650&&x<2800&&z>1700&&z<2900)||x< -2850)continue;
+      const y=terrainHeight(x,z),rot=random()*Math.PI*2,s=.7+random()*1.15;
+      o.position.set(x,y+4*s,z);o.rotation.set(0,rot,0);o.scale.setScalar(s);o.updateMatrix();trunks.setMatrixAt(count,o.matrix);
+      o.position.set(x,y+16*s,z);o.updateMatrix();crowns.setMatrixAt(count,o.matrix);count++;
+      this.colliders.push({x,z,halfX:2.1*s,halfZ:2.1*s,minY:y,maxY:y+18*s});
     }
-    for (let i = 0; i < 7; i++) {
-      const tank = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, 42, 24), metal);
-      const x = 1750 + i * 125;
-      const z = 2650 + (i % 2) * 100;
-      tank.position.set(x, terrainHeight(x, z) + 21, z);
-      tank.castShadow = true;
-      this.root.add(tank);
-    }
+    trunks.count=count;crowns.count=count;trunks.castShadow=true;crowns.castShadow=true;trunks.name="Aurelia tree trunks";crowns.name="Aurelia tree crowns";this.root.add(trunks,crowns);
   }
 
-  private buildHighlands(): void {
-    const rockMaterial = new THREE.MeshStandardMaterial({ color: "#77766f", roughness: 1 });
-    const random = seededRandom(99021);
-    for (let i = 0; i < 24; i++) {
-      const x = -2100 + random() * 2500;
-      const z = -3500 + random() * 1250;
-      const radius = 120 + random() * 260;
-      const hill = new THREE.Mesh(new THREE.ConeGeometry(radius, radius * (1.1 + random()), 7), rockMaterial);
-      hill.position.set(x, terrainHeight(x, z) + radius * 0.35, z);
-      hill.rotation.y = random() * Math.PI;
-      hill.castShadow = true;
-      hill.receiveShadow = true;
-      hill.name = "Highlands rock formation";
-      this.root.add(hill);
-    }
-  }
-
-  private buildVegetation(): void {
-    const trunkMaterial = new THREE.MeshStandardMaterial({ color: "#514338", roughness: 1 });
-    const crownMaterial = new THREE.MeshStandardMaterial({ color: "#304d39", roughness: 1 });
-    const trunkGeometry = new THREE.CylinderGeometry(0.7, 1.1, 8, 6);
-    const crownGeometry = new THREE.ConeGeometry(5.5, 18, 7);
-    const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, 420);
-    const crowns = new THREE.InstancedMesh(crownGeometry, crownMaterial, 420);
-    const transform = new THREE.Object3D();
-    const random = this.random;
-    let count = 0;
-
-    for (let i = 0; i < 420; i++) {
-      const x = -3700 + random() * 7200;
-      const z = -3900 + random() * 7600;
-      // Keep the dense city blocks, industrial yards, and road shoulders readable.
-      if ((x > 350 && x < 2400 && z > -550 && z < 1450) ||
-          (x > 1650 && x < 2800 && z > 1700 && z < 2900)) continue;
-      if (x < -2850) continue;
-
-      const y = terrainHeight(x, z);
-      const rotation = random() * Math.PI * 2;
-      const scale = 0.7 + random() * 1.15;
-
-      transform.position.set(x, y + 4 * scale, z);
-      transform.rotation.set(0, rotation, 0);
-      transform.scale.setScalar(scale);
-      transform.updateMatrix();
-      trunks.setMatrixAt(count, transform.matrix);
-
-      transform.position.set(x, y + 16 * scale, z);
-      transform.updateMatrix();
-      crowns.setMatrixAt(count, transform.matrix);
-      count++;
-    }
-
-    trunks.count = count;
-    crowns.count = count;
-    trunks.castShadow = true;
-    crowns.castShadow = true;
-    trunks.name = "Aurelia tree trunks · instanced";
-    crowns.name = "Aurelia tree crowns · instanced";
-    this.root.add(trunks, crowns);
-  }
-
-  private buildLandmarks(): void {
-    const towerMaterial = new THREE.MeshStandardMaterial({ color: "#aab4bd", metalness: 0.65, roughness: 0.3 });
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(8, 15, 180, 12), towerMaterial);
-    tower.position.set(1050, terrainHeight(1050, 0) + 90, 0);
-    tower.castShadow = true;
-    tower.name = "Aurelia observation tower";
-    this.root.add(tower);
+  private buildLandmarks():void {
+    const x=1050,z=0,tower=new THREE.Mesh(new THREE.CylinderGeometry(8,15,180,12),new THREE.MeshStandardMaterial({color:"#aab4bd",metalness:.65,roughness:.3}));
+    tower.position.set(x,terrainHeight(x,z)+90,z);tower.castShadow=true;tower.name="Aurelia observation tower";this.root.add(tower);
+    this.addCollider(x,z,15,15,180);this.addStaticShadow(x,z,22,18);
   }
 }
