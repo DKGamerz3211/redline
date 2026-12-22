@@ -139,7 +139,13 @@ export class MapWorld {
     for(let x=520;x<=2250;x+=125) for(let z=-450;z<=1320;z+=125) {
       if(random()<.18) continue;
       const px=x+(random()-.5)*34,pz=z+(random()-.5)*34,height=12+random()*70;
-      this.addBuilding(px,pz,55+random()*35,55+random()*35,height,palette[Math.floor(random()*palette.length)]);
+      // Keep building footprints out of the planned city street corridors.
+      const avenueIndex=Math.round((px-500)/260);
+      const avenueCenter=500+avenueIndex*260;
+      const streetIndex=Math.round((pz+400)/260);
+      const streetCenter=-400+streetIndex*260;
+      if(Math.abs(px-avenueCenter)<28 || Math.abs(pz-streetCenter)<28) continue;
+      this.addBuilding(px,pz,34+random()*18,34+random()*18,height,palette[Math.floor(random()*palette.length)]);
     }
   }
 
