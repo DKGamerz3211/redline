@@ -1,15 +1,17 @@
 import * as THREE from "three";
+import { Vehicle } from "./Vehicle";
 
 export class SceneManager {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1000);
+  readonly camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1200);
+  private readonly vehicle = new Vehicle();
 
   async initialize(): Promise<void> {
     this.scene.background = new THREE.Color("#9eabb8");
-    this.scene.fog = new THREE.Fog("#9eabb8", 70, 260);
+    this.scene.fog = new THREE.Fog("#9eabb8", 85, 320);
 
-    this.camera.position.set(13, 11, 18);
-    this.camera.lookAt(0, 0, 0);
+    this.camera.position.set(8.5, 5.2, 10.5);
+    this.camera.lookAt(0, 0.7, 0);
 
     const hemisphere = new THREE.HemisphereLight("#dceaff", "#39404a", 2.1);
     this.scene.add(hemisphere);
@@ -22,11 +24,12 @@ export class SceneManager {
     sun.shadow.camera.right = 45;
     sun.shadow.camera.top = 45;
     sun.shadow.camera.bottom = -45;
+    sun.shadow.normalBias = 0.035;
     this.scene.add(sun);
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(500, 500),
-      new THREE.MeshStandardMaterial({ color: "#343b42", roughness: 0.92 })
+      new THREE.MeshStandardMaterial({ color: "#343b42", roughness: 0.96, metalness: 0.02 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -36,18 +39,12 @@ export class SceneManager {
     grid.position.y = 0.015;
     this.scene.add(grid);
 
-    // Temporary scale reference; the real vehicle arrives in a later milestone.
-    const marker = new THREE.Mesh(
-      new THREE.BoxGeometry(2, 0.8, 4),
-      new THREE.MeshStandardMaterial({ color: "#d71932", roughness: 0.42, metalness: 0.25 })
-    );
-    marker.position.set(0, 0.4, 0);
-    marker.castShadow = true;
-    this.scene.add(marker);
+    this.vehicle.root.position.y = 0.02;
+    this.scene.add(this.vehicle.root);
   }
 
-  update(_deltaSeconds: number): void {
-    // World and vehicle systems will update here in later milestones.
+  update(deltaSeconds: number): void {
+    this.vehicle.update(deltaSeconds);
   }
 
   resize(aspectRatio: number): void {
