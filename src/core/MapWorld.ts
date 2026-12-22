@@ -241,7 +241,11 @@ export class MapWorld {
     const crownMaterial = new THREE.MeshStandardMaterial({ color: "#304d39", roughness: 1 });
     const trunkGeometry = new THREE.CylinderGeometry(0.7, 1.1, 8, 6);
     const crownGeometry = new THREE.ConeGeometry(5.5, 18, 7);
+    const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, 420);
+    const crowns = new THREE.InstancedMesh(crownGeometry, crownMaterial, 420);
+    const transform = new THREE.Object3D();
     const random = this.random;
+    let count = 0;
 
     for (let i = 0; i < 420; i++) {
       const x = -3700 + random() * 7200;
@@ -252,19 +256,28 @@ export class MapWorld {
       if (x < -2850) continue;
 
       const y = terrainHeight(x, z);
-      const tree = new THREE.Group();
-      const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
-      trunk.position.y = 4;
-      const crown = new THREE.Mesh(crownGeometry, crownMaterial);
-      crown.position.y = 16;
-      tree.add(trunk, crown);
-      tree.position.set(x, y, z);
-      tree.rotation.y = random() * Math.PI * 2;
+      const rotation = random() * Math.PI * 2;
       const scale = 0.7 + random() * 1.15;
-      tree.scale.setScalar(scale);
-      tree.name = "Aurelia roadside vegetation";
-      this.root.add(tree);
+
+      transform.position.set(x, y + 4 * scale, z);
+      transform.rotation.set(0, rotation, 0);
+      transform.scale.setScalar(scale);
+      transform.updateMatrix();
+      trunks.setMatrixAt(count, transform.matrix);
+
+      transform.position.set(x, y + 16 * scale, z);
+      transform.updateMatrix();
+      crowns.setMatrixAt(count, transform.matrix);
+      count++;
     }
+
+    trunks.count = count;
+    crowns.count = count;
+    trunks.castShadow = true;
+    crowns.castShadow = true;
+    trunks.name = "Aurelia tree trunks · instanced";
+    crowns.name = "Aurelia tree crowns · instanced";
+    this.root.add(trunks, crowns);
   }
 
   private buildLandmarks(): void {
