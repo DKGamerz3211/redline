@@ -9,13 +9,13 @@ export class SceneManager {
   private readonly vehicle=new Vehicle();
   private readonly map=new MapWorld();
   private readonly input=new InputController();
-  private cameraYaw=Math.PI*.25;
-  private cameraPitch=.24;
+  private cameraYaw=0;
+  private cameraPitch=.16;
   private cameraDistance=13;
   private readonly cameraTarget=new THREE.Vector3();
   private readonly desiredCameraPosition=new THREE.Vector3();
-  private readonly defaultYaw=Math.PI*.25;
-  private readonly defaultPitch=.24;
+  private readonly defaultYaw=0;
+  private readonly defaultPitch=.16;
   private readonly defaultDistance=13;
 
   async initialize():Promise<void>{
@@ -36,7 +36,7 @@ export class SceneManager {
   update(dt:number):void{
     this.vehicle.update(dt,this.input,(x,z)=>this.map.heightAt(x,z),(position,yaw,halfWidth,halfLength)=>this.map.resolveCollision(position,yaw,halfWidth,halfLength));
     this.updateCamera(dt);
-    window.dispatchEvent(new CustomEvent("redline-telemetry",{detail:{speed:this.vehicle.currentSpeed,camera:this.input.cameraMode}}));
+    window.dispatchEvent(new CustomEvent("redline-telemetry",{detail:{speed:this.vehicle.currentSpeed,camera:this.input.cameraMode,rpm:this.vehicle.currentRpm,gear:this.vehicle.currentGear,engine:this.input.functions.engine,lights:this.input.functions.lights,bindings:this.input.controlBindings,sensitivity:this.input.mouseSensitivity}}));
   }
 
   private updateCamera(dt:number):void{
