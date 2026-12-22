@@ -48,7 +48,7 @@ export class Vehicle {
     this.body.name = "simple sprung body";
     this.chassis.name = "spring-mounted chassis";
     this.chassis.position.y = .88;
-    this.body.position.y = -.88;
+    this.body.position.y = -1.13;
     this.chassis.add(this.body);
     this.root.add(this.chassis);
 
@@ -190,11 +190,12 @@ export class Vehicle {
     // support plane, while the sprung chassis reacts to bumps and load transfer.
     // Vertical sprung-mass model: gravity pulls the chassis down; each tire
     // contributes an independent spring and damper force while it has contact.
-    const springK = 24, damperC = 4.8, restOffset = .48, tireRadius = .43;
+    const springK = 24, damperC = 4.8, restOffset = .48;
+    const vehicleScale = this.root.scale.y, tireRadius = .43 * vehicleScale;
     let suspensionForce = 0;
     wheelSamples.forEach((sample, index) => {
       const wheelCenterY = sample.height + tireRadius;
-      const localWheelY = THREE.MathUtils.clamp(wheelCenterY - this.root.position.y, .12, .78);
+      const localWheelY = THREE.MathUtils.clamp((wheelCenterY - this.root.position.y) / vehicleScale, .12, .78);
       const compression = localWheelY - restOffset;
       const inContactRange = wheelCenterY - this.root.position.y >= .12;
       const force = inContactRange ? Math.max(0, compression * springK - this.verticalVelocity * damperC) : 0;
