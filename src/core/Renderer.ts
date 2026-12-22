@@ -4,7 +4,7 @@ export class Renderer {
   constructor(canvas:HTMLCanvasElement){
     this.instance=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:"high-performance"});
     this.instance.outputColorSpace=THREE.SRGBColorSpace;this.instance.toneMapping=THREE.ACESFilmicToneMapping;
-    this.instance.toneMappingExposure=1;
+    this.instance.toneMappingExposure=1.12;
     // Static contact-shadow meshes are used in this prototype; disable costly live shadow maps.
     this.instance.shadowMap.enabled=false;
     this.instance.setPixelRatio(Math.min(window.devicePixelRatio,2));
