@@ -269,7 +269,7 @@ export class Vehicle {
     const start = this.root.position.clone();
     const destination = start.clone().addScaledVector(forward, this.speed * dt).addScaledVector(right, this.lateralVelocity * dt);
     // Sweep the full vehicle footprint along its travel path to avoid tunnelling at speed.
-    const halfWidth = 1.65, halfLength = 3.2;
+    const halfWidth = 1.9, halfLength = 3.4;
     const travel = destination.distanceTo(start);
     const steps = Math.max(1, Math.ceil(travel / .45));
     const next = start.clone();
