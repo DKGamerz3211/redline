@@ -3,6 +3,12 @@ import * as THREE from "three";
 const WORLD_SIZE = 8000;
 const TERRAIN_SEGMENTS = 256;
 
+const ORIGIN_HEIGHT =
+  27 +
+  Math.exp(-((900 ** 2) / 2_800_000 + (2700 ** 2) / 1_900_000)) * 260 +
+  Math.exp(-((2100 ** 2) / 3_000_000 + (1900 ** 2) / 2_000_000)) * -18 +
+  28;
+
 function terrainHeight(x: number, z: number): number {
   const hills =
     Math.sin(x * 0.00115) * 34 +
@@ -11,7 +17,7 @@ function terrainHeight(x: number, z: number): number {
   const highlands = Math.exp(-(((x + 900) ** 2) / 2_800_000 + ((z + 2700) ** 2) / 1_900_000)) * 260;
   const basin = Math.exp(-(((x - 2100) ** 2) / 3_000_000 + ((z - 1900) ** 2) / 2_000_000)) * -18;
   const coastalShelf = THREE.MathUtils.smoothstep(x, -3900, -2100) * 28;
-  return hills + highlands + basin + coastalShelf;
+  return hills + highlands + basin + coastalShelf - ORIGIN_HEIGHT;
 }
 
 function seededRandom(seed: number): () => number {
@@ -99,7 +105,7 @@ export class MapWorld {
     for (let i = 0; i <= segments; i++) {
       const t = i / segments;
       const center = curve.getPointAt(t);
-      center.y = terrainHeight(center.x, center.z) + 1.2;
+      center.y = terrainHeight(center.x, center.z) + 0.08;
       const tangent = curve.getTangentAt(t).setY(0).normalize();
       const side = new THREE.Vector3().crossVectors(tangent, up).normalize();
       vertices.push(
@@ -119,7 +125,7 @@ export class MapWorld {
     const road = new THREE.Mesh(geometry, material);
     road.name = name;
     road.receiveShadow = true;
-    road.position.y += 0.15;
+    road.position.y += 0.04;
     this.root.add(road);
   }
 
