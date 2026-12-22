@@ -116,12 +116,12 @@ export class Vehicle {
         link.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
         link.castShadow = true; rig.add(link);
       };
-      addLink(new THREE.Vector3(x * .56, .25, z - .18), new THREE.Vector3(x * .98, .34, z), .055);
-      addLink(new THREE.Vector3(x * .56, .25, z + .18), new THREE.Vector3(x * .98, .34, z), .055);
+      addLink(new THREE.Vector3(-x * .32, .25, -.18), new THREE.Vector3(x * .10, .34, 0), .055);
+      addLink(new THREE.Vector3(-x * .32, .25, .18), new THREE.Vector3(x * .10, .34, 0), .055);
       const hub = new THREE.Mesh(new THREE.SphereGeometry(.105, 12, 10),
         new THREE.MeshStandardMaterial({ color: "#9aa5ad", metalness: .86, roughness: .26 }));
-      hub.position.set(x * .98, .34, z); rig.add(hub);
-      rig.position.set(x * .74, .72, z);
+      hub.position.set(x * .10, .34, 0); rig.add(hub);
+      rig.position.set(x * .88, .72, z);
       this.root.add(rig);
       this.suspensionVisuals.push({ spring, damper, group: rig });
     }
