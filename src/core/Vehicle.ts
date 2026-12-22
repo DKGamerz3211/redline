@@ -236,7 +236,14 @@ export class Vehicle {
       THREE.MathUtils.clamp(this.steering * this.speed * .0015, -.08, .08);
     this.suspensionPitch = THREE.MathUtils.damp(this.suspensionPitch, targetPitch, 7.5, dt);
     this.suspensionRoll = THREE.MathUtils.damp(this.suspensionRoll, targetRoll, 7.5, dt);
-    this.chassis.position.y = .88 + this.chassisHeave;
+    // Couple the sprung chassis directly to the four suspension assemblies.
+    // The wheel hubs are unsprung (they follow each contact sample); the body
+    // rides above their average position, with the front/rear and left/right
+    // differences expressed as pitch and roll. This prevents the wheels moving
+    // independently while the body stays visually detached.
+    const wheelRideHeight = average(wheelSamples.map(sample => sample.wheel.pivot.position.y));
+    const suspensionSag = wheelRideHeight - restOffset;
+    this.chassis.position.y = .88 + suspensionSag * .9 + this.chassisHeave;
     this.chassis.rotation.x = this.suspensionPitch;
     this.chassis.rotation.z = this.suspensionRoll + this.crashShake;
     this.crashShake = THREE.MathUtils.damp(this.crashShake, 0, 7, dt);
