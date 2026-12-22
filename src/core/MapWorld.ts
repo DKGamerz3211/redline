@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 const WORLD_SIZE = 8000;
-const TERRAIN_SEGMENTS = 256;
+const TERRAIN_SEGMENTS = 320;
 const ORIGIN_HEIGHT =
   27 +
   Math.exp(-((900 ** 2) / 2_800_000 + (2700 ** 2) / 1_900_000)) * 260 +
@@ -32,7 +32,7 @@ export class MapWorld {
   constructor() {
     this.root.name = "Aurelia open world · 8 km × 8 km";
     this.buildTerrain(); this.buildOcean(); this.buildRoadNetwork();
-    this.buildCity(); this.buildIndustrialBasin(); this.buildHighlands();
+    this.buildCity(); this.buildSatelliteCities(); this.buildIndustrialBasin(); this.buildHighlands();
     this.buildVegetation(); this.buildLandmarks();
   }
 
@@ -113,7 +113,7 @@ export class MapWorld {
     const highway = new THREE.MeshStandardMaterial({ color: "#24292e", roughness: 0.82 });
     this.addRoad([[-3600,-1700],[-2600,-1200],[-1500,-900],[-300,-300],[900,200],[2100,900],[3500,1600]].map(([x,z]) => new THREE.Vector3(x,0,z)), 22, highway, "Coastal Highway");
     this.addRoad([[-1500,-3600],[-900,-2400],[0,-1400],[900,-500],[1600,800],[2100,2300],[2700,3600]].map(([x,z]) => new THREE.Vector3(x,0,z)), 14, asphalt, "Highlands descent");
-    this.addRoad([[-3000,1800],[-1800,1400],[-500,1100],[700,1200],[1900,1900],[3200,2700]].map(([x,z]) => new THREE.Vector3(x,0,z)), 16, asphalt, "Southern industrial route");
+    this.addRoad([[-3000,1800],[-1800,1400],[-500,1100],[700,1200],[1900,1900],[3200,2700]].map(([x,z]) => new THREE.Vector3(x,0,z)), 16, asphalt, "Southern industrial route");\n    this.addRoad([[-1600,-900],[-2200,-1350],[-2750,-1950],[-3150,-2550]].map(([x,z])=>new THREE.Vector3(x,0,z)),14,highway,"Westport connector");\n    this.addRoad([[1800,2100],[2300,2500],[2850,3050],[3450,3450]].map(([x,z])=>new THREE.Vector3(x,0,z)),14,highway,"East Ridge connector");
     for (let x = 500; x <= 2200; x += 260) this.addRoad([new THREE.Vector3(x,0,-500),new THREE.Vector3(x+35,0,400),new THREE.Vector3(x-20,0,1400)],12,asphalt,"Aurelia City avenue");
     for (let z = -400; z <= 1300; z += 260) this.addRoad([new THREE.Vector3(350,0,z),new THREE.Vector3(1250,0,z+20),new THREE.Vector3(2350,0,z-25)],12,asphalt,"Aurelia City street");
   }
@@ -142,6 +142,26 @@ export class MapWorld {
       const streetCenter=-400+streetIndex*260;
       if(Math.abs(px-avenueCenter)<28 || Math.abs(pz-streetCenter)<28) continue;
       this.addBuilding(px,pz,34+random()*18,34+random()*18,height,palette[Math.floor(random()*palette.length)]);
+    }
+  }
+
+  private buildSatelliteCities():void {
+    const palette=["#777f87","#92938c","#626e78","#a39b8d","#68777d"];
+    const towns=[{cx:-3150,cz:-2600,seed:421,width:7,depth:6},{cx:3450,cz:3400,seed:882,width:6,depth:6}];
+    for(const town of towns){
+      const random=seededRandom(town.seed);
+      for(let ix=0;ix<town.width;ix++)for(let iz=0;iz<town.depth;iz++){
+        if(random()<.14)continue;
+        const x=town.cx+(ix-(town.width-1)/2)*118+(random()-.5)*24;
+        const z=town.cz+(iz-(town.depth-1)/2)*118+(random()-.5)*24;
+        const h=14+random()*54,w=30+random()*22,d=30+random()*22;
+        // A compact street grid leaves broad clear corridors between blocks.
+        if(ix%2===0&&Math.abs(x-town.cx)%236<32)continue;
+        if(iz%2===0&&Math.abs(z-town.cz)%236<32)continue;
+        this.addBuilding(x,z,w,d,h,palette[Math.floor(random()*palette.length)]);
+      }
+      const sign=new THREE.Mesh(new THREE.BoxGeometry(90,18,3),new THREE.MeshStandardMaterial({color:"#26333d",emissive:"#17384a",emissiveIntensity:.35}));
+      sign.position.set(town.cx,terrainHeight(town.cx,town.cz)+18,town.cz-420);this.root.add(sign);
     }
   }
 
