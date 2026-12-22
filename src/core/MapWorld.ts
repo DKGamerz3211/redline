@@ -24,11 +24,13 @@ function seededRandom(seed: number): () => number {
 }
 
 type Collider = { x: number; z: number; halfX: number; halfZ: number; minY: number; maxY: number };
+type RoadSegment = { ax: number; az: number; bx: number; bz: number; ay: number; by: number; halfWidth: number };
 
 export class MapWorld {
   readonly root = new THREE.Group();
   private readonly random = seededRandom(731942);
   private readonly colliders: Collider[] = [];
+  private readonly roadSegments: RoadSegment[] = [];
 
   constructor() {
     this.root.name = "Aurelia open world · 8 km × 8 km";
@@ -37,7 +39,20 @@ export class MapWorld {
     this.buildVegetation(); this.buildLandmarks();
   }
 
-  heightAt(x: number, z: number): number { return terrainHeight(x, z); }
+  heightAt(x: number, z: number): number {
+    let surface = terrainHeight(x, z);
+    // The rendered asphalt sits 22 cm above the heightfield. Use that same surface for tire contact.
+    for (const road of this.roadSegments) {
+      const dx = road.bx - road.ax, dz = road.bz - road.az;
+      const lengthSq = dx * dx + dz * dz;
+      const t = lengthSq > 0 ? THREE.MathUtils.clamp(((x - road.ax) * dx + (z - road.az) * dz) / lengthSq, 0, 1) : 0;
+      const px = road.ax + dx * t, pz = road.az + dz * t;
+      if ((x - px) ** 2 + (z - pz) ** 2 <= road.halfWidth * road.halfWidth) {
+        surface = Math.max(surface, THREE.MathUtils.lerp(road.ay, road.by, t));
+      }
+    }
+    return surface;
+  }
 
   resolveCollision(position: THREE.Vector3, yaw: number, halfWidth: number, halfLength: number): boolean {
     let hit = false;
@@ -114,9 +129,12 @@ export class MapWorld {
   private addRoad(points: THREE.Vector3[], width: number, material: THREE.Material, name: string): void {
     const curve = new THREE.CatmullRomCurve3(points), segments = Math.max(100, points.length * 70);
     const vertices: number[] = [], indices: number[] = [], up = new THREE.Vector3(0, 1, 0);
+    let previousCenter: THREE.Vector3 | undefined;
     for (let i = 0; i <= segments; i++) {
       const t = i / segments, center = curve.getPointAt(t);
       center.y = terrainHeight(center.x, center.z) + 0.22;
+      if (previousCenter) this.roadSegments.push({ ax: previousCenter.x, az: previousCenter.z, bx: center.x, bz: center.z, ay: previousCenter.y, by: center.y, halfWidth: width / 2 });
+      previousCenter = center.clone();
       const tangent = curve.getTangentAt(t).setY(0).normalize();
       const side = new THREE.Vector3().crossVectors(tangent, up).normalize();
       vertices.push(center.x - side.x * width / 2, center.y, center.z - side.z * width / 2,
