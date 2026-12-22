@@ -41,20 +41,24 @@ export class MapWorld {
 
   resolveCollision(position: THREE.Vector3, radius: number): boolean {
     let hit = false;
-    for (const box of this.colliders) {
-      if (position.y > box.maxY + 2 || position.y + 2 < box.minY) continue;
-      const dx = position.x - box.x, dz = position.z - box.z;
-      const limitX = box.halfX + radius, limitZ = box.halfZ + radius;
-      if (Math.abs(dx) >= limitX || Math.abs(dz) >= limitZ) continue;
-      // Expanded-AABB response: move to the nearest outside face, never launch backward.
-      const penetrationX = limitX - Math.abs(dx);
-      const penetrationZ = limitZ - Math.abs(dz);
-      if (penetrationX < penetrationZ) {
-        position.x = box.x + Math.sign(dx || 1) * (limitX + 0.015);
-      } else {
-        position.z = box.z + Math.sign(dz || 1) * (limitZ + 0.015);
+    // Resolve a few overlaps per frame so corners and adjacent buildings cannot be tunneled through.
+    for (let pass=0;pass<4;pass++) {
+      let nearest:{box:Collider;dx:number;dz:number;px:number;pz:number}|undefined;
+      let smallest=Infinity;
+      for (const box of this.colliders) {
+        if (position.y > box.maxY + 2 || position.y + 2 < box.minY) continue;
+        const dx=position.x-box.x,dz=position.z-box.z;
+        const limitX=box.halfX+radius,limitZ=box.halfZ+radius;
+        if(Math.abs(dx)>=limitX||Math.abs(dz)>=limitZ)continue;
+        const px=limitX-Math.abs(dx),pz=limitZ-Math.abs(dz);
+        const depth=Math.min(px,pz);
+        if(depth<smallest){smallest=depth;nearest={box,dx,dz,px,pz};}
       }
-      hit = true;
+      if(!nearest)break;
+      const {box,dx,dz,px,pz}=nearest;
+      if(px<pz)position.x=box.x+Math.sign(dx||1)*(box.halfX+radius+.025);
+      else position.z=box.z+Math.sign(dz||1)*(box.halfZ+radius+.025);
+      hit=true;
     }
     return hit;
   }
@@ -133,22 +137,23 @@ export class MapWorld {
   }
 
   private addBuilding(x:number,z:number,width:number,depth:number,height:number,color:string):void {
+    const baseY=terrainHeight(x,z);
     const building = new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),new THREE.MeshStandardMaterial({color,roughness:.82,metalness:.12}));
-    building.position.set(x,terrainHeight(x,z)+height/2,z); building.castShadow=true; building.receiveShadow=true;
+    building.position.set(x,baseY+height/2-.12,z); building.castShadow=true; building.receiveShadow=true;
     building.name="Aurelia City building"; this.root.add(building);
     const windowMat=new THREE.MeshStandardMaterial({color:"#a9c1ce",emissive:"#526b79",emissiveIntensity:.25,metalness:.2,roughness:.38});
     const rows=Math.max(1,Math.min(5,Math.floor(height/13))),cols=Math.max(2,Math.min(5,Math.floor(width/9)));
     const windows=new THREE.InstancedMesh(new THREE.BoxGeometry(Math.max(1.8,width*.12),Math.max(2,height*.075),.22),windowMat,rows*cols*2);
     const dummy=new THREE.Object3D();let index=0;
     for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
-      const wy=terrainHeight(x,z)-height/2+height*(row+1)/(rows+1);
+      const wy=baseY-height/2-.12+height*(row+1)/(rows+1);
       dummy.position.set(x-width/2+width*(col+1)/(cols+1),wy,z-depth/2-.13);dummy.updateMatrix();windows.setMatrixAt(index++,dummy.matrix);
       dummy.position.z=z+depth/2+.13;dummy.updateMatrix();windows.setMatrixAt(index++,dummy.matrix);
     }
     windows.name="building facade windows";this.root.add(windows);
     const rooftop=new THREE.Mesh(new THREE.BoxGeometry(width*.22,Math.max(1.5,height*.035),depth*.2),new THREE.MeshStandardMaterial({color:"#414a52",metalness:.3,roughness:.75}));
-    rooftop.position.set(x,terrainHeight(x,z)+height+.8,z);rooftop.castShadow=true;this.root.add(rooftop);
-    this.addCollider(x,z,width/2,depth/2,height);
+    rooftop.position.set(x,baseY+height-.12+.8,z);rooftop.castShadow=true;this.root.add(rooftop);
+    this.addCollider(x,z,width/2,depth/2,height-.12);
     this.addStaticShadow(x,z,Math.max(width,depth)*0.72,Math.max(width,depth)*0.55);
   }
 
