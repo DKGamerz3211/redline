@@ -11,7 +11,7 @@ export class SceneManager {
   private readonly input=new InputController();
   private cameraYaw=Math.PI*.25;
   private cameraPitch=.24;
-  private cameraDistance=11;
+  private cameraDistance=13;
   private readonly cameraTarget=new THREE.Vector3();
   private readonly desiredCameraPosition=new THREE.Vector3();
 
@@ -38,8 +38,8 @@ export class SceneManager {
 
   private updateCamera(dt:number):void{
     const pointer=this.input.consumePointerDeltas();
-    this.cameraYaw-=pointer.x*.004;
-    this.cameraPitch=THREE.MathUtils.clamp(this.cameraPitch+pointer.y*.003,-.15,1.15);
+    this.cameraYaw-=pointer.x*.003;
+    this.cameraPitch=THREE.MathUtils.clamp(this.cameraPitch+pointer.y*.002,-.12,.9);
     this.cameraDistance=THREE.MathUtils.clamp(this.cameraDistance+pointer.zoom*.012,4,38);
     const p=this.vehicle.root.position;
     const forward=new THREE.Vector3(0,0,-1).applyQuaternion(this.vehicle.root.quaternion);
