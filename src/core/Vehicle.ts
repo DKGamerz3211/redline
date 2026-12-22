@@ -22,6 +22,9 @@ export class Vehicle {
   private suspensionPitch = 0;
   private suspensionRoll = 0;
   private readonly body = new THREE.Group();
+  private readonly chassis = new THREE.Group();
+  private readonly suspensionTravel = [0, 0, 0, 0];
+  private readonly suspensionVelocity = [0, 0, 0, 0];
 
   constructor() {
     this.root.name = "REDLINE GT-RS coupe";
@@ -39,7 +42,13 @@ export class Vehicle {
     this.brakeLights = redLamp;
 
     this.body.name = "suspended vehicle body";
-    this.root.add(this.body);
+    // Rotate the sprung chassis around its center of mass, not around the road plane.
+    // This prevents the body from swinging through the ground when it pitches or rolls.
+    this.chassis.name = "suspension-mounted chassis";
+    this.chassis.position.y = .88;
+    this.body.position.y = -.88;
+    this.chassis.add(this.body);
+    this.root.add(this.chassis);
 
     const box = (
       name: string,
@@ -325,18 +334,28 @@ export class Vehicle {
     const average = (samples: typeof wheelSamples) => samples.reduce((sum, sample) => sum + sample.height, 0) / samples.length;
     const frontY = average(front), rearY = average(rear);
     const leftY = average(left), rightY = average(rightSide);
-    // Keep the chassis above the highest tire contact so no wheel can be buried.
-    const supportHeight = Math.max(...wheelSamples.map(sample => sample.height));
-    const targetHeight = supportHeight - .0675;
-    this.verticalVelocity = 0;
-    this.root.position.y = targetHeight;
-    this.suspensionPitch = THREE.MathUtils.damp(this.suspensionPitch, Math.atan2(rearY - frontY, 3.86), 7, dt);
-    this.suspensionRoll = THREE.MathUtils.damp(this.suspensionRoll, Math.atan2(leftY - rightY, 2.75), 7, dt);
-    this.body.rotation.x = this.suspensionPitch;
-    this.body.rotation.z = this.suspensionRoll + this.crashShake;
-    for (const sample of wheelSamples) {
-      sample.wheel.pivot.position.y = .48 + (sample.height - supportHeight) / 1.35;
-    }
+    const supportHeight = average(wheelSamples);
+    // Spring/damper model per corner: wheel travel responds independently while
+    // the sprung chassis follows the averaged suspension plane.
+    const springK = 42, damperC = 11.5, restOffset = .48;
+    wheelSamples.forEach((sample, index) => {
+      const localGroundOffset = (sample.height - supportHeight) / 1.35;
+      const targetTravel = THREE.MathUtils.clamp(localGroundOffset, -.24, .24);
+      const acceleration = (targetTravel - this.suspensionTravel[index]) * springK -
+        this.suspensionVelocity[index] * damperC;
+      this.suspensionVelocity[index] += acceleration * dt;
+      this.suspensionTravel[index] += this.suspensionVelocity[index] * dt;
+      this.suspensionTravel[index] = THREE.MathUtils.clamp(this.suspensionTravel[index], -.27, .27);
+      sample.wheel.pivot.position.y = restOffset + this.suspensionTravel[index];
+    });
+    // Keep the tire contact envelope supported; suspension travel is relative to this plane.
+    this.root.position.y = supportHeight - .0675;
+    const targetPitch = Math.atan2(rearY - frontY, 3.86);
+    const targetRoll = Math.atan2(leftY - rightY, 2.75);
+    this.suspensionPitch = THREE.MathUtils.damp(this.suspensionPitch, targetPitch, 5.5, dt);
+    this.suspensionRoll = THREE.MathUtils.damp(this.suspensionRoll, targetRoll, 5.5, dt);
+    this.chassis.rotation.x = this.suspensionPitch;
+    this.chassis.rotation.z = this.suspensionRoll + this.crashShake;
     this.crashShake = THREE.MathUtils.damp(this.crashShake, 0, 7, dt);
     if (impact) {
       const impactSpeed = Math.abs(this.speed);
