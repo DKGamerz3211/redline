@@ -141,8 +141,6 @@ export class Vehicle {
   get currentSpeed(): number { return Math.abs(this.speed) * 3.6; }
   get currentRpm(): number { return this.engineRpm; }
   get currentGear(): number { return this.gear; }
-  get currentRpm(): number { return this.engineRpm; }
-  get currentGear(): number { return this.gear; }
 
   update(dt: number, input: InputController, groundHeight: (x: number, z: number) => number, collide: (position: THREE.Vector3, yaw: number, halfWidth: number, halfLength: number) => boolean): void {
     this.hoodAngle = THREE.MathUtils.damp(this.hoodAngle, input.functions.hood ? -.92 : 0, 5, dt);
