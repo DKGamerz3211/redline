@@ -61,10 +61,35 @@ export class Vehicle {
       return mesh;
     };
 
-    // New proportions: low grand-touring coupe, long bonnet, short rear deck.
-    box("rigid floor pan", [1.9, .2, 4.35], [0, .48, 0], carbon);
-    box("central transmission tunnel", [.42, .25, 2.1], [0, .64, .15], carbon);
-    box("sculpted lower body", [2.04, .48, 4.42], [0, .78, 0], paint, this.body, true);
+    // Sculpted body shell: tapered nose, wider shoulders, pinched cabin and haunches.
+    // This replaces the old rectangular slab that made the vehicle look like a toy brick.
+    const sections = [
+      [-2.28, .78, .48, .78], [-1.92, .96, .43, .94], [-1.42, 1.04, .42, 1.02],
+      [-.92, .91, .43, 1.08], [.72, .91, .43, 1.08], [1.32, 1.02, .42, 1.0],
+      [1.82, .94, .44, .88], [2.25, .76, .48, .75]
+    ];
+    const shellPositions: number[] = [], shellIndices: number[] = [];
+    for (const [z, halfWidth, bottomY, topY] of sections) {
+      shellPositions.push(-halfWidth, bottomY, z, halfWidth, bottomY, z,
+        -halfWidth * .97, topY, z, halfWidth * .97, topY, z);
+    }
+    for (let i = 0; i < sections.length - 1; i++) {
+      const a = i * 4, b = (i + 1) * 4;
+      shellIndices.push(a,b,a+2, a+2,b,b+2,  b+1,a+1,b+3, b+3,a+1,a+3,
+        a+2,b+2,a+3, a+3,b+2,b+3,  a,b+1,a+1, a,b,b+1);
+    }
+    shellIndices.push(0,2,1, 1,2,3);
+    const last = (sections.length - 1) * 4;
+    shellIndices.push(last,last+1,last+2, last+1,last+3,last+2);
+    const shellGeometry = new THREE.BufferGeometry();
+    shellGeometry.setAttribute("position", new THREE.Float32BufferAttribute(shellPositions, 3));
+    shellGeometry.setIndex(shellIndices);
+    shellGeometry.computeVertexNormals();
+    const shell = new THREE.Mesh(shellGeometry, paint);
+    shell.name = "sculpted grand touring body shell";
+    shell.castShadow = true; shell.receiveShadow = true; this.body.add(shell);
+    box("rigid floor pan", [1.78, .16, 4.18], [0, .47, 0], carbon);
+    box("central transmission tunnel", [.38, .22, 2.1], [0, .64, .15], carbon);
     box("front lower valance", [2.02, .2, .24], [0, .48, -2.27], carbon);
     box("rear diffuser", [1.72, .18, .34], [0, .43, 2.18], carbon);
     box("front splitter", [2.12, .07, .4], [0, .34, -2.28], carbon);
