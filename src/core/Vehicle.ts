@@ -45,7 +45,7 @@ export class Vehicle {
 
     this.body.name = "simple sprung body";
     this.chassis.name = "spring-mounted chassis";
-    this.chassis.position.y = .88;
+    this.chassis.position.y = 1.04;
     this.body.position.y = -1.13;
     this.chassis.add(this.body);
     this.root.add(this.chassis);
@@ -102,6 +102,8 @@ export class Vehicle {
   }
 
   get currentSpeed(): number { return Math.abs(this.speed) * 3.6; }
+  get currentRpm(): number { return this.engineRpm; }
+  get currentGear(): number { return this.gear; }
 
   update(dt: number, input: InputController, groundHeight: (x: number, z: number) => number, collide: (position: THREE.Vector3, yaw: number, halfWidth: number, halfLength: number) => boolean): void {
     this.hoodAngle = THREE.MathUtils.damp(this.hoodAngle, input.functions.hood ? -.92 : 0, 5, dt);
@@ -112,11 +114,11 @@ export class Vehicle {
     this.doorHinges.forEach((door, index) => door.rotation.y = (index === 0 ? -1 : 1) * this.doorsAngle);
     this.headlights.forEach(light => { light.visible = input.functions.lights; });
 
-    const throttle = input.functions.engine && input.isDown("w", "arrowup");
-    const reverse = input.functions.engine && input.isDown("s");
-    const brake = input.isDown("arrowdown");
-    const handbrake = input.isDown(" ");
-    const steer = (input.isDown("a", "arrowleft") ? 1 : 0) - (input.isDown("d", "arrowright") ? 1 : 0);
+    const throttle = input.functions.engine && input.actionDown("throttle");
+    const reverse = input.functions.engine && input.actionDown("reverse");
+    const brake = input.actionDown("brake");
+    const handbrake = input.actionDown("handbrake");
+    const steer = (input.actionDown("steerLeft") ? 1 : 0) - (input.actionDown("steerRight") ? 1 : 0);
     // Simple automatic powertrain: six forward ratios, idle RPM, a torque
     // curve, and a short shift delay rather than a constant arcade acceleration.
     const absoluteSpeed = Math.abs(this.speed);
@@ -269,7 +271,7 @@ export class Vehicle {
     const bounceAcceleration = (bounceTarget - this.chassisHeave) * 28 - this.chassisHeaveVelocity * 8;
     this.chassisHeaveVelocity += bounceAcceleration * dt;
     this.chassisHeave += this.chassisHeaveVelocity * dt;
-    this.chassis.position.y = .88 + meanWheelTravel * .55 + this.chassisHeave;
+    this.chassis.position.y = 1.04 + meanWheelTravel * .55 + this.chassisHeave;
 
     this.crashShake = THREE.MathUtils.damp(this.crashShake, 0, 7, dt);
     if (impact) {
