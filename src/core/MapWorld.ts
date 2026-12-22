@@ -39,26 +39,42 @@ export class MapWorld {
 
   heightAt(x: number, z: number): number { return terrainHeight(x, z); }
 
-  resolveCollision(position: THREE.Vector3, radius: number): boolean {
+  resolveCollision(position: THREE.Vector3, yaw: number, halfWidth: number, halfLength: number): boolean {
     let hit = false;
-    // Resolve a few overlaps per frame so corners and adjacent buildings cannot be tunneled through.
-    for (let pass=0;pass<4;pass++) {
-      let nearest:{box:Collider;dx:number;dz:number;px:number;pz:number}|undefined;
-      let smallest=Infinity;
+    const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
+    const forwardX = Math.sin(yaw), forwardZ = Math.cos(yaw);
+    // The car is an oriented box: test its sides, front/rear and both world axes
+    // against every obstacle. This footprint includes the tires and bumpers.
+    for (let pass = 0; pass < 6; pass++) {
+      let best: { box: Collider; axisX: number; axisZ: number; depth: number; sign: number } | undefined;
+      let smallest = Infinity;
       for (const box of this.colliders) {
-        if (position.y > box.maxY + 2 || position.y + 2 < box.minY) continue;
-        const dx=position.x-box.x,dz=position.z-box.z;
-        const limitX=box.halfX+radius,limitZ=box.halfZ+radius;
-        if(Math.abs(dx)>=limitX||Math.abs(dz)>=limitZ)continue;
-        const px=limitX-Math.abs(dx),pz=limitZ-Math.abs(dz);
-        const depth=Math.min(px,pz);
-        if(depth<smallest){smallest=depth;nearest={box,dx,dz,px,pz};}
+        if (position.y > box.maxY + 2.8 || position.y + 2.8 < box.minY) continue;
+        const dx = position.x - box.x, dz = position.z - box.z;
+        const axes: [number, number][] = [[1, 0], [0, 1], [rightX, rightZ], [forwardX, forwardZ]];
+        let overlaps = true;
+        for (const [ax, az] of axes) {
+          const carRadius = halfWidth * Math.abs(ax * rightX + az * rightZ) +
+            halfLength * Math.abs(ax * forwardX + az * forwardZ);
+          const boxRadius = box.halfX * Math.abs(ax) + box.halfZ * Math.abs(az);
+          const distance = Math.abs(dx * ax + dz * az);
+          const penetration = carRadius + boxRadius - distance;
+          if (penetration <= 0) { overlaps = false; break; }
+          if (penetration < smallest) {
+            smallest = penetration;
+            best = { box, axisX: ax, axisZ: az, depth: penetration, sign: (dx * ax + dz * az) >= 0 ? 1 : -1 };
+          }
+        }
+        if (!overlaps) {
+          // A separating axis was found; this obstacle is not intersecting the car.
+          if (best?.box === box) best = undefined;
+        }
       }
-      if(!nearest)break;
-      const {box,dx,dz,px,pz}=nearest;
-      if(px<pz)position.x=box.x+Math.sign(dx||1)*(box.halfX+radius+.025);
-      else position.z=box.z+Math.sign(dz||1)*(box.halfZ+radius+.025);
-      hit=true;
+      if (!best) break;
+      position.x += best.axisX * best.sign * (best.depth + 0.035);
+      position.z += best.axisZ * best.sign * (best.depth + 0.035);
+      hit = true;
+      smallest = Infinity;
     }
     return hit;
   }
