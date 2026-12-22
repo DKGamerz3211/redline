@@ -19,8 +19,6 @@ export class Vehicle {
   private trunkAngle = 0;
   private doorsAngle = 0;
   private crashShake = 0;
-  private suspensionPitch = 0;
-  private suspensionRoll = 0;
   private readonly body = new THREE.Group();
   private readonly chassis = new THREE.Group();
   private readonly suspensionTravel = [0, 0, 0, 0];
@@ -178,14 +176,7 @@ export class Vehicle {
       const local = new THREE.Vector3(wheel.x * 1.35, 0, wheel.z * 1.35).applyAxisAngle(new THREE.Vector3(0,1,0), this.root.rotation.y);
       return { wheel, height: groundHeight(next.x + local.x, next.z + local.z) };
     });
-    const front = wheelSamples.filter(sample => sample.wheel.front);
-    const rear = wheelSamples.filter(sample => !sample.wheel.front);
-    const left = wheelSamples.filter(sample => sample.wheel.x < 0);
-    const rightSide = wheelSamples.filter(sample => sample.wheel.x > 0);
     const average = (samples: typeof wheelSamples) => samples.reduce((sum, sample) => sum + sample.height, 0) / samples.length;
-    const frontY = average(front), rearY = average(rear);
-    const leftY = average(left), rightY = average(rightSide);
-    const supportHeight = average(wheelSamples);
     // Four independent damped springs. Each wheel moves relative to the average
     // support plane, while the sprung chassis reacts to bumps and load transfer.
     // Vertical sprung-mass model: gravity pulls the chassis down; each tire
@@ -247,7 +238,7 @@ export class Vehicle {
     this.chassis.quaternion.slerp(targetRotation, 1 - Math.exp(-20 * dt));
 
     // Spring bounce is applied to the same sprung chassis group.
-    const meanWheelTravel = average(wheelSamples.map(s => s.wheel.pivot.position.y - restOffset));
+    const meanWheelTravel = wheelSamples.reduce((sum, s) => sum + s.wheel.pivot.position.y - restOffset, 0) / wheelSamples.length;
     const bounceTarget = THREE.MathUtils.clamp(meanWheelTravel * .55, -.16, .16);
     const bounceAcceleration = (bounceTarget - this.chassisHeave) * 28 - this.chassisHeaveVelocity * 8;
     this.chassisHeaveVelocity += bounceAcceleration * dt;
