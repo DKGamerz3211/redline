@@ -6,9 +6,13 @@ export class InputController {
   orbitDeltaX=0; orbitDeltaY=0; zoomDelta=0;
   cameraMode:CameraMode="CHASE";
   constructor(){
-    window.addEventListener("keydown",this.onKeyDown);window.addEventListener("keyup",this.onKeyUp);
-    window.addEventListener("blur",this.clear);window.addEventListener("pointerdown",this.onPointerDown);
-    window.addEventListener("pointerup",this.onPointerUp);window.addEventListener("pointermove",this.onPointerMove);
+    window.addEventListener("keydown",this.onKeyDown,{passive:false});
+    window.addEventListener("keyup",this.onKeyUp);
+    window.addEventListener("blur",this.clear);
+    window.addEventListener("pointerdown",this.onPointerDown);
+    window.addEventListener("pointerup",this.onPointerUp);
+    window.addEventListener("pointercancel",this.onPointerUp);
+    window.addEventListener("pointermove",this.onPointerMove);
     window.addEventListener("wheel",this.onWheel,{passive:true});
   }
   isDown(...keys:string[]):boolean{return keys.some(k=>this.pressed.has(k));}
@@ -16,8 +20,8 @@ export class InputController {
   dispose():void{
     window.removeEventListener("keydown",this.onKeyDown);window.removeEventListener("keyup",this.onKeyUp);
     window.removeEventListener("blur",this.clear);window.removeEventListener("pointerdown",this.onPointerDown);
-    window.removeEventListener("pointerup",this.onPointerUp);window.removeEventListener("pointermove",this.onPointerMove);
-    window.removeEventListener("wheel",this.onWheel);
+    window.removeEventListener("pointerup",this.onPointerUp);window.removeEventListener("pointercancel",this.onPointerUp);
+    window.removeEventListener("pointermove",this.onPointerMove);window.removeEventListener("wheel",this.onWheel);
   }
   private readonly onKeyDown=(e:KeyboardEvent):void=>{
     const key=e.key.toLowerCase();
