@@ -3,6 +3,7 @@ import "./styles.css";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#game-canvas");
 if (!canvas) throw new Error("Missing game canvas.");
+const gameCanvas = canvas as HTMLCanvasElement;
 
 type Mode = "CHASE" | "COCKPIT" | "ORBIT" | "NOSE";
 const scene = new THREE.Scene();
@@ -121,7 +122,7 @@ function update(dt:number){
   jet.position.y=Math.max(12,jet.position.y);
   altitude=jet.position.y+28;
   exhaustGlow.forEach(g=>{(g.material as THREE.MeshBasicMaterial).opacity=.12+throttle*.75;g.scale.setScalar(.65+throttle*.8);});
-  rings.forEach((r,i)=>{if(r.visible&&jet.position.distanceTo(r.position)<55){r.visible=false;passed++;if(missionText)missionText.textContent=String(passed).padStart(2,"0")+" / 08";}});
+  rings.forEach((r)=>{if(r.visible&&jet.position.distanceTo(r.position)<55){r.visible=false;passed++;if(missionText)missionText.textContent=String(passed).padStart(2,"0")+" / 08";}});
  }
  clouds.forEach((c,i)=>{c.position.x+=Math.sin(elapsed*.02+i)*dt*2;});
 }
@@ -140,5 +141,5 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  const bar=$("throttle-fill") as HTMLElement|null;if(bar)bar.style.width=(throttle*100)+"%";
  renderer.render(scene,camera);
 }
-function resize(){camera.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);camera.updateProjectionMatrix();renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);}
-new ResizeObserver(resize).observe(canvas);resize();jet.position.set(0,190,250);airframe.rotation.y=0;setMode("CHASE");animate();
+function resize(){camera.aspect=gameCanvas.clientWidth/Math.max(1,gameCanvas.clientHeight);camera.updateProjectionMatrix();renderer.setSize(gameCanvas.clientWidth,gameCanvas.clientHeight,false);}
+new ResizeObserver(resize).observe(gameCanvas);resize();jet.position.set(0,190,250);airframe.rotation.y=0;setMode("CHASE");animate();
