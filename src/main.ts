@@ -10,8 +10,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color("#82a9c5");
 scene.fog = new THREE.FogExp2("#a8c1d1", 0.00072);
 const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 12000);
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: true, powerPreference: "high-performance", precision: "mediump" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.0));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
@@ -27,28 +27,43 @@ const island = new THREE.Group(); scene.add(island);
 const land = new THREE.Mesh(new THREE.CylinderGeometry(1900, 2300, 100, 96, 1), new THREE.MeshStandardMaterial({ color: "#506e52", roughness: 1 }));
 land.position.set(0, -70, -800); island.add(land);
 const mountainMat = new THREE.MeshStandardMaterial({ color: "#647b79", roughness: 1 });
-for (let i=0;i<22;i++) {
-  const a=i/34*Math.PI*2, r=450+Math.random()*950, h=120+Math.random()*420;
-  const m=new THREE.Mesh(new THREE.ConeGeometry(80+Math.random()*150,h,6),mountainMat);
-  m.position.set(Math.cos(a)*r, -20+h*.42, -800+Math.sin(a)*r); m.rotation.y=Math.random()*Math.PI; island.add(m);
+const mountainBatch = new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,5),mountainMat,22);
+const dummy = new THREE.Object3D();
+for(let i=0;i<22;i++){
+ const angle=i/22*Math.PI*2,radius=450+Math.random()*950,height=120+Math.random()*420,width=80+Math.random()*150;
+ dummy.position.set(Math.cos(angle)*radius,-20+height*.42,-800+Math.sin(angle)*radius);
+ dummy.scale.set(width,height,width);dummy.rotation.set(0,Math.random()*Math.PI,0);dummy.updateMatrix();mountainBatch.setMatrixAt(i,dummy.matrix);
 }
+mountainBatch.instanceMatrix.needsUpdate=true;island.add(mountainBatch);
 const runway = new THREE.Mesh(new THREE.BoxGeometry(100, 2, 1250), new THREE.MeshStandardMaterial({ color: "#343a40", roughness: .95 }));
 runway.position.set(0,-25,-850); island.add(runway);
 const stripeMat=new THREE.MeshBasicMaterial({color:"#e9edf0"});
-for(let z=-1420;z<-300;z+=100){const s=new THREE.Mesh(new THREE.BoxGeometry(5,1,48),stripeMat);s.position.set(0,-23,z);island.add(s);}
+const stripeBatch=new THREE.InstancedMesh(new THREE.BoxGeometry(5,1,48),stripeMat,12);
+for(let i=0;i<12;i++){dummy.position.set(0,-23,-1420+i*100);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();stripeBatch.setMatrixAt(i,dummy.matrix);}
+stripeBatch.instanceMatrix.needsUpdate=true;island.add(stripeBatch);
+const treeTrunkMat=new THREE.MeshStandardMaterial({color:"#564735"});
+const treeCrownMat=new THREE.MeshStandardMaterial({color:"#2d594b"});
+const trunkBatch=new THREE.InstancedMesh(new THREE.CylinderGeometry(2,4,20,5),treeTrunkMat,55);
+const crownBatch=new THREE.InstancedMesh(new THREE.ConeGeometry(1,1,5),treeCrownMat,55);
 for(let i=0;i<55;i++){
- const a=Math.random()*Math.PI*2,r=300+Math.random()*1450;
- const g=new THREE.Group(); const trunk=new THREE.Mesh(new THREE.CylinderGeometry(2,4,20,5),new THREE.MeshStandardMaterial({color:"#564735"}));trunk.position.y=10;g.add(trunk);
- const crown=new THREE.Mesh(new THREE.ConeGeometry(13+Math.random()*10,55,6),new THREE.MeshStandardMaterial({color:"#2d594b"}));crown.position.y=42;g.add(crown);
- g.position.set(Math.cos(a)*r,-20,-800+Math.sin(a)*r); island.add(g);
+ const angle=Math.random()*Math.PI*2,radius=300+Math.random()*1450,x=Math.cos(angle)*radius,z=-800+Math.sin(angle)*radius;
+ dummy.position.set(x,-10,z);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();trunkBatch.setMatrixAt(i,dummy.matrix);
+ const size=13+Math.random()*10;dummy.position.set(x,22,z);dummy.scale.set(size,55,size);dummy.updateMatrix();crownBatch.setMatrixAt(i,dummy.matrix);
 }
+trunkBatch.instanceMatrix.needsUpdate=true;crownBatch.instanceMatrix.needsUpdate=true;island.add(trunkBatch,crownBatch);
 const clouds:THREE.Group[]=[];
+const cloudMaterial=new THREE.MeshStandardMaterial({color:"#f2f6f7",roughness:1});
+const cloudBatch=new THREE.InstancedMesh(new THREE.SphereGeometry(1,6,5),cloudMaterial,60);
 for(let i=0;i<20;i++){
- const cloud=new THREE.Group();const mat=new THREE.MeshStandardMaterial({color:"#f2f6f7",roughness:1});
- for(let j=0;j<3;j++){const puff=new THREE.Mesh(new THREE.SphereGeometry(35+Math.random()*28,8,6),mat);puff.position.set((j-2)*42,Math.random()*20,Math.random()*30);puff.scale.y=.55;cloud.add(puff);}
- cloud.position.set((Math.random()-.5)*6500,220+Math.random()*650,-4500+Math.random()*7500);scene.add(cloud);clouds.push(cloud);
+ const cloud=new THREE.Group();
+ cloud.position.set((Math.random()-.5)*6500,220+Math.random()*650,-4500+Math.random()*7500);
+ scene.add(cloud);clouds.push(cloud);
+ for(let j=0;j<3;j++){
+  dummy.position.set(cloud.position.x+(j-1)*42,cloud.position.y+Math.random()*20,cloud.position.z+Math.random()*30);
+  const size=35+Math.random()*28;dummy.scale.set(size,size*.55,size);dummy.rotation.set(0,0,0);dummy.updateMatrix();cloudBatch.setMatrixAt(i*3+j,dummy.matrix);
+ }
 }
-
+cloudBatch.instanceMatrix.needsUpdate=true;scene.add(cloudBatch);
 function mat(color:string,metalness=0,roughness=.5){return new THREE.MeshStandardMaterial({color,metalness,roughness});}
 const jet=new THREE.Group();scene.add(jet);
 const airframe=new THREE.Group();jet.add(airframe);
@@ -77,7 +92,7 @@ for(const side of [-1,1]){const glow=mesh(new THREE.ConeGeometry(.38,3.2,12),new
 const rings:THREE.Group[]=[];
 for(let i=0;i<8;i++){
  const group=new THREE.Group();const ring=new THREE.Mesh(new THREE.TorusGeometry(34,2.2,10,48),new THREE.MeshBasicMaterial({color:"#ffcf65"}));group.add(ring);
- const glow=new THREE.PointLight("#ffb84d",2,100);group.add(glow);
+ 
  group.position.set(Math.sin(i*1.35)*430,130+i%3*75,-500-i*390);scene.add(group);rings.push(group);
 }
 const keys=new Set<string>();
