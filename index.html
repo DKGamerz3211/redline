@@ -1,35 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="theme-color" content="#101216"/><meta name="description" content="REDLINE — a simulation-focused 3D racing game."/><title>REDLINE</title></head>
-<body><div id="app">
-<canvas id="game-canvas" tabindex="0" aria-label="REDLINE 3D game view"></canvas>
-<div class="game-brand" aria-hidden="true"><span class="brand-mark">REDLINE</span><span class="brand-subtitle">DRIVING SIMULATION</span></div>
-<div class="hud-top"><span class="live-dot"></span> VEHICLE SYSTEMS <b id="status-inline">ONLINE</b><span class="hud-divider"></span> CAMERA <b id="camera-value">CHASE</b></div>
-<section class="drive-hud" aria-label="Vehicle instrument cluster">
- <div class="speed-block"><div class="speed-number" id="speed-value">000</div><div class="speed-unit">KM/H</div></div>
- <div class="gear-block"><small>GEAR</small><strong id="gear-value">1</strong></div>
- <div class="rpm-block"><div class="rpm-head"><span>ENGINE RPM</span><b id="rpm-value">0900</b></div><div class="rpm-track"><i id="rpm-fill"></i></div><div class="rpm-scale"><span>0</span><span>2</span><span>4</span><span>6</span><span>8 ×1000</span></div></div>
- <div class="hud-bottom"><span><i class="system-light" id="engine-indicator"></i> ENGINE</span><span><i class="system-light" id="light-indicator"></i> LIGHTS</span><span>GT-RS <b>SPORT</b></span></div>
-</section>
-<button id="control-toggle" class="control-toggle" type="button" aria-expanded="false">☷ <span>CONTROL CENTER</span></button>
-<aside id="control-center" class="control-center" aria-hidden="true">
- <div class="panel-heading"><div><small>REDLINE / SETTINGS</small><h2>CONTROL CENTER</h2></div><button id="control-close" class="close-button" aria-label="Close controls">×</button></div>
- <section class="panel-section"><div class="section-title">DRIVING INPUTS <span>LIVE BINDINGS</span></div>
-  <div class="binding-grid">
-   <div class="binding-row"><span>Throttle</span><button data-bind="throttle">W</button></div><div class="binding-row"><span>Reverse</span><button data-bind="reverse">S</button></div>
-   <div class="binding-row"><span>Steer left</span><button data-bind="steerLeft">A</button></div><div class="binding-row"><span>Steer right</span><button data-bind="steerRight">D</button></div>
-   <div class="binding-row"><span>Brake</span><button data-bind="brake">↓</button></div><div class="binding-row"><span>Handbrake</span><button data-bind="handbrake">SPACE</button></div>
-   <div class="binding-row"><span>Cycle camera</span><button data-bind="camera">C</button></div>
-  </div><p class="panel-hint" id="bind-hint">Select a key to reassign it. Press ESC to cancel.</p>
- </section>
- <section class="panel-section"><div class="section-title">CAMERA & INPUT</div>
-  <label class="slider-label" for="sensitivity"><span>Mouse sensitivity</span><b id="sensitivity-value">1.00×</b></label>
-  <input id="sensitivity" type="range" min="0.35" max="2.5" step="0.05" value="1"/>
-  <div class="camera-options"><button data-camera="CHASE" class="selected">CHASE</button><button data-camera="HOOD">HOOD</button><button data-camera="COCKPIT">COCKPIT</button><button data-camera="CINEMATIC">CINEMATIC</button><button data-camera="ORBIT">ORBIT</button></div>
- </section>
- <section class="panel-section"><div class="section-title">VEHICLE SYSTEMS <span>KEYPAD</span></div>
-  <div class="system-grid"><div><kbd>1</kbd> Hood</div><div><kbd>2</kbd> Trunk</div><div><kbd>3</kbd> Headlights</div><div><kbd>4</kbd> Doors</div><div><kbd>5</kbd> Engine power</div></div>
- </section>
- <div class="panel-footer"><span>SETTINGS SAVE AUTOMATICALLY</span><button id="reset-controls">RESET DEFAULTS</button></div>
-</aside>
-<div id="status" class="status">INITIALIZING SYSTEMS…</div>
-</div><script type="module" src="/src/main.ts"></script></body></html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><meta name="theme-color" content="#080d14"/><meta name="description" content="REDLINE AIR COMMAND — an arcade flight experience."/><title>REDLINE // AIR COMMAND</title></head>
+<body><main id="app"><canvas id="game-canvas" aria-label="3D fighter jet flight simulator" tabindex="0"></canvas>
+<div class="brand"><b>REDLINE<span>//</span></b><small>AIR COMMAND</small></div>
+<div id="start-screen" class="screen"><div class="eyebrow">FLIGHT OPERATIONS · AURELIA THEATER</div><h1>AIR<br/><em>COMMAND</em></h1><p>Own the sky. Master the machine.</p><div class="menu-actions"><button id="start-mission" class="primary">START FLIGHT <span>↗</span></button><button id="open-briefing" class="secondary">MISSION BRIEFING</button></div><div class="menu-foot"><span>FLIGHT SYSTEMS // READY</span><span>SIM BUILD 0.2</span></div></div>
+<div id="briefing" class="briefing hidden"><button id="close-briefing" class="x">×</button><small>MISSION 001 / TRAINING</small><h2>SKYLINE CIRCUIT</h2><p>Fly through eight illuminated checkpoints around the Aurelia island range. Keep control of your aircraft, manage your speed, and explore the flight envelope.</p><div class="brief-grid"><span>OBJECTIVE <b>8 CHECKPOINTS</b></span><span>THEATER <b>AURELIA ISLAND</b></span><span>WEATHER <b>SCATTERED CLOUDS</b></span></div></div>
+<div id="flight-hud" class="hud hidden"><div class="topline"><span class="rec">● LIVE FLIGHT</span><span>REDLINE AIR WING</span><span>TRAINING RANGE / AURELIA</span></div><div class="reticle"><i></i><b></b><i></i></div><div class="flight-data"><div><small>AIRSPEED</small><strong id="speed">000</strong><label>KM/H</label></div><div><small>ALTITUDE</small><strong id="altitude">00190</strong><label>METERS</label></div><div><small>HEADING</small><strong id="heading">000</strong><label>DEGREES</label></div></div><div class="throttle"><span>THROTTLE</span><div><i id="throttle-fill"></i></div><b id="throttle">00%</b></div><div class="mission-box"><small>MISSION 001 / SKYLINE CIRCUIT</small><b id="mission-progress">00 / 08</b><span>CHECKPOINTS</span><small>TIME <b id="mission-time">00:00</b></small></div><div class="view-box"><small>CAMERA</small><b id="camera-mode">CHASE</b><div class="views"><button data-view="CHASE" class="selected">F3 CHASE</button><button data-view="COCKPIT">F1 COCKPIT</button><button data-view="NOSE">F2 NOSE</button><button data-view="ORBIT">F4 ORBIT</button></div></div><div class="bottom-hint">W / S THROTTLE · ↑ ↓ PITCH · ← → ROLL · Q / E YAW · SPACE AIRBRAKE · C CAMERA · DRAG TO LOOK</div><button id="pause-game" class="pause">PAUSE</button></div>
+</main><script type="module" src="/src/main.ts"></script></body></html>
