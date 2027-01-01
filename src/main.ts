@@ -90,7 +90,7 @@ start?.addEventListener("click",()=>{missionStarted=true;menu?.classList.add("hi
 $("open-briefing")?.addEventListener("click",()=>brief?.classList.toggle("hidden"));
 $("close-briefing")?.addEventListener("click",()=>brief?.classList.add("hidden"));
 pause?.addEventListener("click",()=>{missionStarted=!missionStarted;pause.textContent=missionStarted?"PAUSE":"RESUME";});
-window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();keys.add(e.key.toLowerCase());if(e.key.toLowerCase()==="c")setMode(mode==="CHASE"?"COCKPIT":mode==="COCKPIT"?"NOSE":mode==="NOSE"?"ORBIT":"CHASE");if(e.key==="Escape"&&missionStarted){missionStarted=false;if(pause)pause.textContent="RESUME";}});
+window.addEventListener("keydown",e=>{if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key))e.preventDefault();keys.add(e.key.toLowerCase());if(e.key.toLowerCase()==="c")setMode(mode==="CHASE"?"COCKPIT":mode==="COCKPIT"?"NOSE":mode==="NOSE"?"ORBIT":"CHASE");if(e.key==="F1"){e.preventDefault();setMode("COCKPIT");}if(e.key==="F2"){e.preventDefault();setMode("NOSE");}if(e.key==="F3"){e.preventDefault();setMode("CHASE");}if(e.key==="F4"){e.preventDefault();setMode("ORBIT");}if(e.key==="Escape"&&missionStarted){missionStarted=false;if(pause)pause.textContent="RESUME";}});
 window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
 canvas.addEventListener("pointerdown",e=>{mouseDown=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener("pointerup",()=>mouseDown=false);
@@ -99,10 +99,10 @@ canvas.addEventListener("wheel",e=>{orbitPitch=THREE.MathUtils.clamp(orbitPitch+
 function update(dt:number){
  if(missionStarted){
   elapsed+=dt;
-  const pitch=(keys.has("arrowup")||keys.has("w")?1:0)-(keys.has("arrowdown")||keys.has("s")?1:0);
+  const pitch=(keys.has("arrowup")?1:0)-(keys.has("arrowdown")?1:0);
   const roll=(keys.has("arrowright")||keys.has("d")?1:0)-(keys.has("arrowleft")||keys.has("a")?1:0);
   const yaw=(keys.has("e")?1:0)-(keys.has("q")?1:0);
-  throttle=THREE.MathUtils.damp(throttle,keys.has("shift")?1:keys.has("control")?0:throttle,1.7,dt);
+  const throttleInput=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")?1:0);\n  throttle=THREE.MathUtils.clamp(throttle+throttleInput*dt*.42,0,1);
   const brake=keys.has(" ")||keys.has("b");
   pitchRate=THREE.MathUtils.damp(pitchRate,pitch*.72,2.5,dt);
   rollRate=THREE.MathUtils.damp(rollRate,-roll*1.05,2.7,dt);
@@ -140,4 +140,4 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  renderer.render(scene,camera);
 }
 function resize(){camera.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);camera.updateProjectionMatrix();renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);}
-new ResizeObserver(resize).observe(canvas);resize();jet.position.set(0,190,250);airframe.rotation.y=Math.PI;setMode("CHASE");animate();
+new ResizeObserver(resize).observe(canvas);resize();jet.position.set(0,190,250);airframe.rotation.y=0;setMode("CHASE");animate();
