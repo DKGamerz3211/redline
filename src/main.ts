@@ -80,9 +80,13 @@ for(let i=0;i<8;i++){
  const glow=new THREE.PointLight("#ffb84d",2,100);group.add(glow);
  group.position.set(Math.sin(i*1.35)*430,130+i%3*75,-500-i*390);scene.add(group);rings.push(group);
 }
-const keys=new Set<string>();let throttle=0, speed=0, altitude=180, mode:Mode="CHASE", orbitYaw=0, orbitPitch=.18, mouseDown=false,lastX=0,lastY=0, missionStarted=false,passed=0,elapsed=0;
-const velocity=new THREE.Vector3(0,0,-100);const clock=new THREE.Clock();
+const keys=new Set<string>();
+let throttle=0.62, speed=0, altitude=180, mode:Mode="CHASE", orbitYaw=0, orbitPitch=.18, mouseDown=false,lastX=0,lastY=0, missionStarted=false,passed=0,elapsed=0;
+const velocity=new THREE.Vector3(0,0,-115);
+const acceleration=new THREE.Vector3();
+const clock=new THREE.Clock();
 let pitchRate=0,rollRate=0,yawRate=0;
+let angleOfAttack=0, sideslip=0, gLoad=1, stallWarning=false;
 const $=(id:string)=>document.getElementById(id);
 const menu=$("start-screen"),hud=$("flight-hud"),brief=$("briefing"),start=$("start-mission"),pause=$("pause-game"),missionText=$("mission-progress");
 function setMode(next:Mode){mode=next;const v=$("camera-mode");if(v)v.textContent=mode;document.querySelectorAll("[data-view]").forEach(b=>b.classList.toggle("selected",b.getAttribute("data-view")===mode));}
@@ -97,33 +101,63 @@ canvas.addEventListener("pointerdown",e=>{mouseDown=true;lastX=e.clientX;lastY=e
 canvas.addEventListener("pointerup",()=>mouseDown=false);
 canvas.addEventListener("pointermove",e=>{if(!mouseDown)return;orbitYaw-=(e.clientX-lastX)*.004;orbitPitch=THREE.MathUtils.clamp(orbitPitch+(e.clientY-lastY)*.003,-.3,1.05);lastX=e.clientX;lastY=e.clientY;});
 canvas.addEventListener("wheel",e=>{orbitPitch=THREE.MathUtils.clamp(orbitPitch+e.deltaY*.0004,-.3,1.05);},{passive:true});
+
+/* Simplified aerodynamic model: forces are calculated in world space, while
+   pitch/roll/yaw rates are aircraft-local. It includes lift, drag, gravity,
+   thrust, stall behaviour, control authority and coordinated banked turns. */
 function update(dt:number){
- if(missionStarted){
-  elapsed+=dt;
-  const pitch=(keys.has("arrowup")?1:0)-(keys.has("arrowdown")?1:0);
-  const roll=(keys.has("arrowright")||keys.has("d")?1:0)-(keys.has("arrowleft")||keys.has("a")?1:0);
-  const yaw=(keys.has("e")?1:0)-(keys.has("q")?1:0);
-  const throttleInput=(keys.has("w")?1:0)-(keys.has("s")?1:0);
-  throttle=THREE.MathUtils.clamp(throttle+throttleInput*dt*.42,0,1);
-  const brake=keys.has(" ")||keys.has("b");
-  pitchRate=THREE.MathUtils.damp(pitchRate,pitch*.72,2.5,dt);
-  rollRate=THREE.MathUtils.damp(rollRate,-roll*1.05,2.7,dt);
-  yawRate=THREE.MathUtils.damp(yawRate,yaw*.38,2,dt);
-  airframe.rotation.x+=pitchRate*dt;airframe.rotation.z+=rollRate*dt;airframe.rotation.y+=yawRate*dt;
-  airframe.rotation.x=THREE.MathUtils.clamp(airframe.rotation.x,-.85,.85);
-  airframe.rotation.z=THREE.MathUtils.clamp(airframe.rotation.z,-1.25,1.25);
-  const forward=new THREE.Vector3(0,0,-1).applyQuaternion(airframe.quaternion);
-  const targetSpeed=throttle*390;
-  speed=THREE.MathUtils.damp(speed,targetSpeed,brake?3.8:0.32,dt);
-  speed=Math.max(0,speed-(brake?120:8)*dt);
-  velocity.copy(forward).multiplyScalar(speed);
-  jet.position.addScaledVector(velocity,dt*.28);
-  jet.position.y+=forward.y*speed*dt*.28;
-  jet.position.y=Math.max(12,jet.position.y);
-  altitude=jet.position.y+28;
-  exhaustGlow.forEach(g=>{(g.material as THREE.MeshBasicMaterial).opacity=.12+throttle*.75;g.scale.setScalar(.65+throttle*.8);});
-  rings.forEach((r)=>{if(r.visible&&jet.position.distanceTo(r.position)<55){r.visible=false;passed++;if(missionText)missionText.textContent=String(passed).padStart(2,"0")+" / 08";}});
- }
+ if(!missionStarted)return;
+ elapsed+=dt;
+ const pitchInput=(keys.has("arrowup")?1:0)-(keys.has("arrowdown")?1:0);
+ const rollInput=(keys.has("arrowright")||keys.has("d")?1:0)-(keys.has("arrowleft")||keys.has("a")?1:0);
+ const rudderInput=(keys.has("e")?1:0)-(keys.has("q")?1:0);
+ const throttleInput=(keys.has("w")?1:0)-(keys.has("s")?1:0);
+ const brake=keys.has(" ")||keys.has("b");
+ throttle=THREE.MathUtils.clamp(throttle+throttleInput*dt*.24,0,1);
+ const forward=new THREE.Vector3(0,0,-1).applyQuaternion(airframe.quaternion);
+ const right=new THREE.Vector3(1,0,0).applyQuaternion(airframe.quaternion);
+ const up=new THREE.Vector3(0,1,0).applyQuaternion(airframe.quaternion);
+ speed=velocity.length();
+ const safeSpeed=Math.max(speed,1);
+ const localVelocity=velocity.clone().applyQuaternion(airframe.quaternion.clone().invert());
+ angleOfAttack=Math.atan2(localVelocity.y,-localVelocity.z);
+ sideslip=Math.atan2(localVelocity.x,Math.max(1,-localVelocity.z));
+ const dynamicPressure=.5*1.225*safeSpeed*safeSpeed;
+ const controlAuthority=THREE.MathUtils.clamp(safeSpeed/115,.12,1.35);
+ const stallSpeed=72;
+ stallWarning=safeSpeed<stallSpeed;
+ const stallFactor=THREE.MathUtils.clamp((safeSpeed-28)/(stallSpeed-28),.08,1);
+ const pitchTarget=pitchInput*0.62*controlAuthority;
+ const rollTarget=-rollInput*.95*controlAuthority;
+ const yawTarget=rudderInput*.34*controlAuthority - sideslip*.7;
+ pitchRate=THREE.MathUtils.damp(pitchRate,pitchTarget,2.4,dt);
+ rollRate=THREE.MathUtils.damp(rollRate,rollTarget,2.8,dt);
+ yawRate=THREE.MathUtils.damp(yawRate,yawTarget,2.2,dt);
+ airframe.rotateX(pitchRate*dt);
+ airframe.rotateZ(rollRate*dt);
+ airframe.rotateY(yawRate*dt);
+ const newForward=new THREE.Vector3(0,0,-1).applyQuaternion(airframe.quaternion);
+ const newUp=new THREE.Vector3(0,1,0).applyQuaternion(airframe.quaternion);
+ const thrust=throttle*92000;
+ const liftCoefficient=THREE.MathUtils.clamp(.28+angleOfAttack*4.4,-.35,1.55)*stallFactor;
+ const liftMagnitude=dynamicPressure*23*liftCoefficient;
+ const liftDirection=newUp.clone().addScaledVector(velocity.clone().normalize(),-newUp.dot(velocity.clone().normalize())).normalize();
+ const lift=liftDirection.multiplyScalar(liftMagnitude);
+ const dragCoefficient=.022+Math.pow(liftCoefficient,2)*.035+(brake?.11:0);
+ const drag=velocity.clone().normalize().multiplyScalar(-dynamicPressure*23*dragCoefficient);
+ const thrustForce=newForward.multiplyScalar(thrust);
+ const gravity=new THREE.Vector3(0,-9.81*14500,0);
+ acceleration.copy(thrustForce).add(lift).add(drag).add(gravity).divideScalar(14500);
+ velocity.addScaledVector(acceleration,dt);
+ if(velocity.length()>390)velocity.setLength(390);
+ if(velocity.length()<0.1)velocity.set(0,0,0);
+ jet.position.addScaledVector(velocity,dt);
+ if(jet.position.y<8){jet.position.y=8;if(velocity.y<0)velocity.y=0;pitchRate=Math.max(0,pitchRate);}
+ speed=velocity.length();
+ altitude=jet.position.y+28;
+ gLoad=THREE.MathUtils.clamp(liftMagnitude/(14500*9.81),0,9);
+ exhaustGlow.forEach(g=>{(g.material as THREE.MeshBasicMaterial).opacity=.08+throttle*.78;g.scale.setScalar(.45+throttle*1.2);});
+ rings.forEach(r=>{if(r.visible&&jet.position.distanceTo(r.position)<55){r.visible=false;passed++;if(missionText)missionText.textContent=String(passed).padStart(2,"0")+" / 08";}});
  clouds.forEach((c,i)=>{c.position.x+=Math.sin(elapsed*.02+i)*dt*2;});
 }
 function updateCamera(dt:number){
@@ -135,11 +169,11 @@ function updateCamera(dt:number){
  camera.lookAt(target);
 }
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);updateCamera(dt);
- const spd=Math.round(speed*.92);const put=(id:string,value:string)=>{const e=$(id);if(e)e.textContent=value;};
- put("speed",String(spd).padStart(3,"0"));put("altitude",String(Math.round(altitude)).padStart(5,"0"));put("heading",String(Math.round((airframe.rotation.y*180/Math.PI+360)%360)).padStart(3,"0"));put("throttle",String(Math.round(throttle*100)).padStart(2,"0")+"%");
+ const spd=Math.round(speed*1.94);const put=(id:string,value:string)=>{const e=$(id);if(e)e.textContent=value;};
+ put("speed",String(spd).padStart(3,"0"));put("altitude",String(Math.round(altitude)).padStart(5,"0"));put("heading",String(Math.round((Math.atan2(-velocity.x,-velocity.z)*180/Math.PI+360)%360)).padStart(3,"0"));put("throttle",String(Math.round(throttle*100)).padStart(2,"0")+"%");
  put("mission-time",new Date(elapsed*1000).toISOString().slice(14,19));put("camera-mode",mode);
  const bar=$("throttle-fill") as HTMLElement|null;if(bar)bar.style.width=(throttle*100)+"%";
  renderer.render(scene,camera);
 }
 function resize(){camera.aspect=gameCanvas.clientWidth/Math.max(1,gameCanvas.clientHeight);camera.updateProjectionMatrix();renderer.setSize(gameCanvas.clientWidth,gameCanvas.clientHeight,false);}
-new ResizeObserver(resize).observe(gameCanvas);resize();jet.position.set(0,190,250);airframe.rotation.y=0;setMode("CHASE");animate();
+new ResizeObserver(resize).observe(gameCanvas);resize();jet.position.set(0,190,250);airframe.rotation.set(0,0,0);setMode("CHASE");animate();
