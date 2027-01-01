@@ -1,25 +1,26 @@
-# REDLINE
+# REDLINE // AIR COMMAND
 
-A browser-based 3D driving and motorsport game focused on simulation-oriented vehicle handling.
+A browser-based 3D fighter-jet flight game built with TypeScript, Three.js, and Vite.
 
-## Current milestone
+## Current build
 
-**Foundation / 3D application bootstrap**
+- Procedural fictional fighter aircraft with fuselage, canopy, wings, twin engine nacelles, tail surfaces, navigation lights, and exhaust glow.
+- Island theater with ocean, runway, terrain, mountain formations, vegetation, and cloud clusters.
+- Arcade flight model with throttle, pitch, roll, yaw, airbrake, and altitude floor.
+- Chase, cockpit, nose, and orbit camera modes.
+- Skyline Circuit training mission with eight checkpoint rings.
+- Flight HUD, mission briefing, pause control, and responsive start screen.
 
-The current foundation includes:
-- TypeScript + Vite application setup
-- Three.js renderer wrapper
-- Central game lifecycle
-- Animation loop with delta-time clamping
-- Scene and camera manager
-- Basic lighting and temporary test environment
+## Controls
 
-Vehicle physics, driving controls, racing, progression, and multiplayer are not implemented yet.
-
-## Requirements
-
-- Node.js LTS
-- npm
+- W / S: increase / decrease throttle
+- Arrow up / down: pitch
+- Arrow left / right: roll
+- Q / E: yaw
+- Space or B: airbrake
+- C: cycle camera
+- F1: cockpit, F2: nose, F3: chase, F4: orbit
+- Drag the mouse over the game view: orbit look in orbit camera
 
 ## Development
 
@@ -38,11 +39,10 @@ npm run preview
 
 ## Deployment
 
-The repository is intended to be connected to Vercel. Production deployments will be created from pushes to the repository's production branch.
+The project remains linked to the existing Vercel project. Pushes to the main branch trigger production deployments.
 
 ## Technology
 
 - TypeScript
 - Three.js
-- Rapier 3D (reserved for the upcoming physics milestone)
 - Vite
