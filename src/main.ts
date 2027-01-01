@@ -79,7 +79,7 @@ for(let i=0;i<8;i++){
  const glow=new THREE.PointLight("#ffb84d",2,100);group.add(glow);
  group.position.set(Math.sin(i*1.35)*430,130+i%3*75,-500-i*390);scene.add(group);rings.push(group);
 }
-const keys=new Set<string>();let throttle=0, speed=0, heading=0, altitude=180, mode:Mode="CHASE", orbitYaw=0, orbitPitch=.18, mouseDown=false,lastX=0,lastY=0, missionStarted=false,passed=0,elapsed=0;
+const keys=new Set<string>();let throttle=0, speed=0, altitude=180, mode:Mode="CHASE", orbitYaw=0, orbitPitch=.18, mouseDown=false,lastX=0,lastY=0, missionStarted=false,passed=0,elapsed=0;
 const velocity=new THREE.Vector3(0,0,-100);const clock=new THREE.Clock();
 let pitchRate=0,rollRate=0,yawRate=0;
 const $=(id:string)=>document.getElementById(id);
@@ -102,7 +102,7 @@ function update(dt:number){
   const pitch=(keys.has("arrowup")?1:0)-(keys.has("arrowdown")?1:0);
   const roll=(keys.has("arrowright")||keys.has("d")?1:0)-(keys.has("arrowleft")||keys.has("a")?1:0);
   const yaw=(keys.has("e")?1:0)-(keys.has("q")?1:0);
-  const throttleInput=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")?1:0);\n  throttle=THREE.MathUtils.clamp(throttle+throttleInput*dt*.42,0,1);
+  const throttleInput=(keys.has("w")?1:0)-(keys.has("s")?1:0);\n  throttle=THREE.MathUtils.clamp(throttle+throttleInput*dt*.42,0,1);
   const brake=keys.has(" ")||keys.has("b");
   pitchRate=THREE.MathUtils.damp(pitchRate,pitch*.72,2.5,dt);
   rollRate=THREE.MathUtils.damp(rollRate,-roll*1.05,2.7,dt);
