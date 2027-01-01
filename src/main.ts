@@ -102,7 +102,8 @@ function update(dt:number){
   const pitch=(keys.has("arrowup")?1:0)-(keys.has("arrowdown")?1:0);
   const roll=(keys.has("arrowright")||keys.has("d")?1:0)-(keys.has("arrowleft")||keys.has("a")?1:0);
   const yaw=(keys.has("e")?1:0)-(keys.has("q")?1:0);
-  const throttleInput=(keys.has("w")?1:0)-(keys.has("s")?1:0);\n  throttle=THREE.MathUtils.clamp(throttle+throttleInput*dt*.42,0,1);
+  const throttleInput=(keys.has("w")?1:0)-(keys.has("s")?1:0);
+  throttle=THREE.MathUtils.clamp(throttle+throttleInput*dt*.42,0,1);
   const brake=keys.has(" ")||keys.has("b");
   pitchRate=THREE.MathUtils.damp(pitchRate,pitch*.72,2.5,dt);
   rollRate=THREE.MathUtils.damp(rollRate,-roll*1.05,2.7,dt);
