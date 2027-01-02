@@ -29,9 +29,10 @@ const ocean=createOcean();scene.add(ocean);const terrain=createTerrain();scene.a
 const jet=new FighterJet();scene.add(jet.root);
 const physics=new FlightPhysics(),loop=new FixedStepLoop(),hud=new HUD(),audio=new AudioEngine();
 type CameraMode="CHASE"|"COCKPIT"|"TAIL"|"ORBIT";let cameraMode:CameraMode="CHASE";
-const checkpoints:THREE.Group[]=[];const ringMaterial=new THREE.MeshBasicMaterial({color:"#ffc66b"});
-const ringGeometry=new THREE.TorusGeometry(32,2.2,8,32);
-for(let i=0;i<8;i++){const group=new THREE.Group();const ring=new THREE.Mesh(ringGeometry,ringMaterial);group.add(ring);group.position.set(Math.sin(i*1.35)*470,terrainHeight(Math.sin(i*1.35)*470,-520-i*350)+165+i%3*40,-520-i*350);scene.add(group);checkpoints.push(group);}
+const checkpoints:THREE.Vector3[]=[];const checkpointActive:boolean[]=[];const ringMaterial=new THREE.MeshBasicMaterial({color:"#ffc66b"});
+const ringGeometry=new THREE.TorusGeometry(32,2.2,8,32);const checkpointBatch=new THREE.InstancedMesh(ringGeometry,ringMaterial,8);const checkpointDummy=new THREE.Object3D();
+for(let i=0;i<8;i++){const x=Math.sin(i*1.35)*470,z=-520-i*350;const point=new THREE.Vector3(x,terrainHeight(x,z)+165+i%3*40,z);checkpoints.push(point);checkpointActive.push(true);checkpointDummy.position.copy(point);checkpointDummy.updateMatrix();checkpointBatch.setMatrixAt(i,checkpointDummy.matrix);}
+checkpointBatch.instanceMatrix.needsUpdate=true;checkpointBatch.computeBoundingSphere();checkpointBatch.frustumCulled=true;scene.add(checkpointBatch);
 const cloudGeo=new THREE.SphereGeometry(1,6,5),cloudMat=new THREE.MeshBasicMaterial({color:"#f3f7f8"});
 const cloudBatch=new THREE.InstancedMesh(cloudGeo,cloudMat,72),dummy=new THREE.Object3D();
 for(let i=0;i<24;i++)for(let j=0;j<3;j++){const x=(Math.random()-.5)*7200,y=350+Math.random()*1150,z=-4800+Math.random()*8000,size=38+Math.random()*36;dummy.position.set(x+(j-1)*size*.9,y+Math.random()*15,z);dummy.scale.set(size,size*.48,size*1.4);dummy.updateMatrix();cloudBatch.setMatrixAt(i*3+j,dummy.matrix);}cloudBatch.computeBoundingSphere();cloudBatch.frustumCulled=true;scene.add(cloudBatch);
@@ -44,7 +45,7 @@ document.getElementById("open-briefing")?.addEventListener("click",()=>brief?.cl
 
 pauseButton?.addEventListener("click",()=>{paused=!paused;if(pauseButton)pauseButton.textContent=paused?"RESUME":"PAUSE";});
 document.getElementById("invert-y")?.addEventListener("change",e=>input.invertY=(e.currentTarget as HTMLInputElement).checked);
-function reset(){physics.reset();previousPosition.copy(physics.position);previousRotation.copy(physics.rotation);jet.root.position.copy(physics.position);jet.airframe.quaternion.copy(physics.rotation);passed=0;checkpoints.forEach(c=>c.visible=true);hud.set("mission-progress","00 / 08");started=true;paused=false;document.getElementById("crash-screen")?.classList.add("hidden");if(pauseButton)pauseButton.textContent="PAUSE";}
+function reset(){physics.reset();previousPosition.copy(physics.position);previousRotation.copy(physics.rotation);jet.root.position.copy(physics.position);jet.airframe.quaternion.copy(physics.rotation);passed=0;checkpointActive.fill(true);for(let i=0;i<checkpoints.length;i++){checkpointDummy.position.copy(checkpoints[i]);checkpointDummy.scale.setScalar(1);checkpointDummy.updateMatrix();checkpointBatch.setMatrixAt(i,checkpointDummy.matrix);}checkpointBatch.instanceMatrix.needsUpdate=true;hud.set("mission-progress","00 / 08");started=true;paused=false;document.getElementById("crash-screen")?.classList.add("hidden");if(pauseButton)pauseButton.textContent="PAUSE";}
 document.addEventListener("redline-reset",()=>reset());
 function onKey(e:KeyboardEvent,down:boolean){const k=e.key.toLowerCase();if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();if(down)keys.add(k);else keys.delete(k);if(!down)return;
  if(k==="c")setCamera(cameraMode==="CHASE"?"COCKPIT":cameraMode==="COCKPIT"?"TAIL":cameraMode==="TAIL"?"ORBIT":"CHASE");
@@ -96,7 +97,7 @@ function render(){
  camera.position.copy(camDesired);if(started&&cameraMode!=="ORBIT")camera.quaternion.copy(renderRotation);else camera.lookAt(lookTarget);const nextFov=THREE.MathUtils.damp(camera.fov,68+physics.throttle*8,3,dt);if(Math.abs(nextFov-camera.fov)>.03){camera.fov=nextFov;camera.updateProjectionMatrix();}
  (ocean.material as THREE.ShaderMaterial).uniforms.uTime.value=clock.elapsedTime;sky.position.copy(camera.position);sunDisc.position.copy(camera.position).addScaledVector(sunDirection,7800);
  if(started&&!paused&&missionMode!=="FREE"){for(let i=0;i<checkpoints.length;i++){const cp=checkpoints[i];if(cp.visible&&p.distanceTo(cp.position)<48){cp.visible=false;passed++;audio.checkpoint();}}
- const target=missionMode==="FREE"?undefined:checkpoints.find(c=>c.visible);const distance=target?p.distanceTo(target.position):0;const heading=Math.atan2(-physics.velocity.x,-physics.velocity.z)*180/Math.PI;aircraftEuler.setFromQuaternion(physics.rotation,"XYZ");const ladder=document.getElementById("attitude-ladder");if(ladder)ladder.style.transform="rotate("+(-aircraftEuler.z*180/Math.PI)+"deg) translateY("+(aircraftEuler.x*115)+"px)";const arrow=document.getElementById("target-arrow");if(arrow&&target){const bearing=Math.atan2(target.position.x-p.x,-(target.position.z-p.z))*180/Math.PI;arrow.style.transform="rotate("+(bearing-heading)+"deg)";}
+ const target=missionMode==="FREE"?undefined:checkpoints.find(c=>c.visible);const distance=target?p.distanceTo(target.position):0;const heading=Math.atan2(-physics.velocity.x,-physics.velocity.z)*180/Math.PI;aircraftEuler.setFromQuaternion(physics.rotation,"XYZ");const ladder=document.getElementById("attitude-ladder");if(ladder)ladder.style.transform="rotate("+(-aircraftEuler.z*180/Math.PI)+"deg) translateY("+(aircraftEuler.x*115)+"px)";const arrow=document.getElementById("target-arrow");if(arrow&&target){const bearing=Math.atan2(target.x-p.x,-(target.z-p.z))*180/Math.PI;arrow.style.transform="rotate("+(bearing-heading)+"deg)";}
  hud.update({speed:physics.speed,altitude:p.y,heading,throttle:physics.throttle,g:physics.gLoad,time:elapsed,passed,distance,camera:cameraMode,stall:physics.stall});audio.update(physics.throttle,physics.speed);}
  composer.render();
 }
