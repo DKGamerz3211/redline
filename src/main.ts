@@ -9,6 +9,7 @@ import {createAirfield} from "./world/Airfield";
 import {FighterJet} from "./entities/FighterJet";
 import {AudioEngine} from "./systems/AudioEngine";
 import {HUD} from "./ui/HUD";
+import {MenuSystem} from "./ui/MenuSystem";
 
 const canvas=document.querySelector<HTMLCanvasElement>("#game-canvas");
 if(!canvas)throw new Error("Missing game canvas.");
@@ -24,7 +25,7 @@ const sun=new THREE.DirectionalLight("#fff0d9",3.1);sun.position.set(-900,1400,4
 const sunDirection=new THREE.Vector3().copy(sun.position).normalize();
 const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(78,20,14),new THREE.MeshBasicMaterial({color:"#fff1ce"}));scene.add(sunDisc);
 const envScene=new THREE.Scene();envScene.background=new THREE.Color("#8ba9c0");const pmrem=new THREE.PMREMGenerator(renderer);const envTarget=pmrem.fromScene(envScene,.04);scene.environment=envTarget.texture;pmrem.dispose();
-composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth,window.innerHeight),.42,.55,.82));
+composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth,window.innerHeight),.14,.22,.94));
 const ocean=createOcean();scene.add(ocean);const terrain=createTerrain();scene.add(terrain);scene.add(createAirfield());
 const jet=new FighterJet();scene.add(jet.root);
 const physics=new FlightPhysics(),loop=new FixedStepLoop(),hud=new HUD(),audio=new AudioEngine();
@@ -38,18 +39,15 @@ const cloudBatch=new THREE.InstancedMesh(cloudGeo,cloudMat,72),dummy=new THREE.O
 for(let i=0;i<24;i++)for(let j=0;j<3;j++){const x=(Math.random()-.5)*7200,y=350+Math.random()*1150,z=-4800+Math.random()*8000,size=38+Math.random()*36;dummy.position.set(x+(j-1)*size*.9,y+Math.random()*15,z);dummy.scale.set(size,size*.48,size*1.4);dummy.updateMatrix();cloudBatch.setMatrixAt(i*3+j,dummy.matrix);}cloudBatch.computeBoundingSphere();cloudBatch.frustumCulled=true;scene.add(cloudBatch);
 const input:FlightInput={pitch:0,roll:0,yaw:0,throttle:0,brake:false,invertY:false};
 const keys=new Set<string>();let started=false,paused=false,passed=0,elapsed=0,orbitYaw=0,orbitPitch=.22,drag=false,lastX=0,lastY=0;
-const menu=document.getElementById("start-screen"),flightHud=document.getElementById("flight-hud"),brief=document.getElementById("briefing"),pauseButton=document.getElementById("pause-game");
+const menuRoot=document.getElementById("start-screen"),flightHud=document.getElementById("flight-hud"),pauseButton=document.getElementById("pause-game");
 const setCamera=(m:CameraMode)=>{cameraMode=m;hud.set("camera-mode",m);document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.classList.toggle("selected",b.dataset.view===m));};
 document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.addEventListener("click",()=>setCamera(b.dataset.view as CameraMode)));
-document.getElementById("open-briefing")?.addEventListener("click",()=>brief?.classList.toggle("hidden"));document.getElementById("close-briefing")?.addEventListener("click",()=>brief?.classList.add("hidden"));
 
-pauseButton?.addEventListener("click",()=>{paused=!paused;if(pauseButton)pauseButton.textContent=paused?"RESUME":"PAUSE";});
-document.getElementById("invert-y")?.addEventListener("change",e=>input.invertY=(e.currentTarget as HTMLInputElement).checked);
 function reset(){physics.reset();previousPosition.copy(physics.position);previousRotation.copy(physics.rotation);jet.root.position.copy(physics.position);jet.airframe.quaternion.copy(physics.rotation);passed=0;checkpointActive.fill(true);for(let i=0;i<checkpoints.length;i++){checkpointDummy.position.copy(checkpoints[i]);checkpointDummy.scale.setScalar(1);checkpointDummy.updateMatrix();checkpointBatch.setMatrixAt(i,checkpointDummy.matrix);}checkpointBatch.instanceMatrix.needsUpdate=true;hud.set("mission-progress","00 / 08");started=true;paused=false;document.getElementById("crash-screen")?.classList.add("hidden");if(pauseButton)pauseButton.textContent="PAUSE";}
 document.addEventListener("redline-reset",()=>reset());
 function onKey(e:KeyboardEvent,down:boolean){const k=e.key.toLowerCase();if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();if(down)keys.add(k);else keys.delete(k);if(!down)return;
  if(k==="c")setCamera(cameraMode==="CHASE"?"COCKPIT":cameraMode==="COCKPIT"?"TAIL":cameraMode==="TAIL"?"ORBIT":"CHASE");
- if(k==="r")reset();if(e.key==="Escape"){paused=!paused;if(pauseButton)pauseButton.textContent=paused?"RESUME":"PAUSE";}
+ if(k==="r")reset();if(e.key==="Escape"||k==="p"){if(started){if(paused){menuSystem?.togglePause(false);paused=false;if(pauseButton)pauseButton.textContent="PAUSE";}else{paused=true;menuSystem?.togglePause(true);if(pauseButton)pauseButton.textContent="RESUME";}}}
  if(e.key==="F1")setCamera("COCKPIT");if(e.key==="F2")setCamera("TAIL");if(e.key==="F3")setCamera("CHASE");if(e.key==="F4")setCamera("ORBIT");
 }
 window.addEventListener("keydown",e=>onKey(e,true));window.addEventListener("keyup",e=>onKey(e,false));window.addEventListener("blur",()=>keys.clear());
@@ -71,18 +69,16 @@ function physicsStep(dt:number){if(!started||paused)return;
 };
 
 let sensitivity=1,missionMode="TRAINING",defaultCamera:CameraMode="CHASE";
-const panel=document.getElementById("menu-panel");
-const panelContent:Record<string,string>={
-sortie:'<div class="panel-heading"><small>READY ROOM / 01</small><h2>QUICK SORTIE</h2></div><p>SKYLINE CIRCUIT · AURELIA ISLAND<br/>8 navigation gates · Twin-engine multirole prototype</p><div class="page-summary"><span>MISSION <b>TRAINING</b></span><span>AIRCRAFT <b>REDLINE XR-9</b></span><span>WEATHER <b>SCATTERED CLOUDS</b></span></div><button id="start-mission" class="launch-button">LAUNCH SORTIE ↗</button>',
-missions:'<button class="page-back" data-back>← BACK TO SORTIE</button><div class="panel-heading"><small>MISSION CONTROL / 02</small><h2>MISSION SELECT</h2></div><div class="mission-options"><button class="mission-option selected" data-mission="TRAINING"><b>TRAINING SORTIE</b><small>8 CHECKPOINTS</small></button><button class="mission-option" data-mission="FREE"><b>FREE FLIGHT</b><small>OPEN AIRSPACE · NO CHECKPOINTS</small></button><button class="mission-option" data-mission="TIME"><b>TIME TRIAL</b><small>8 CHECKPOINTS · BEST TIME</small></button></div><button id="start-mission" class="launch-button">LAUNCH MISSION ↗</button>',
-aircraft:'<button class="page-back" data-back>← BACK TO SORTIE</button><div class="panel-heading"><small>HANGAR / 03</small><h2>REDLINE XR-9</h2></div><button class="page-back" data-cockpit-preview>TOGGLE COCKPIT PREVIEW</button><div class="aircraft-preview"><span>XR—09</span><b>TWIN ENGINE / MULTIROLE</b></div><div class="aircraft-stats"><span>POWERPLANT <b>2 × TURBOFAN</b></span><span>FLIGHT MODEL <b>6DOF AERO</b></span><span>CONFIGURATION <b>TRAINING LOADOUT</b></span></div><div class="aircraft-actions"><button class="mission-option selected" data-livery="TACTICAL">TACTICAL GREY</button><button class="mission-option" data-livery="DARK">DARK LIVERY</button></div><p class="interior-note">Cockpit instrumentation and pilot station fitted.</p>',
-settings:'<button class="page-back" data-back>← BACK TO SORTIE</button><div class="panel-heading"><small>SYSTEM CONFIG / 04</small><h2>FLIGHT SETTINGS</h2></div><label class="setting-row">SENSITIVITY <b id="sens-value">100%</b><input id="sensitivity" type="range" min="35" max="160" value="100"></label><label class="setting-check"><input id="menu-invert" type="checkbox"> INVERT PITCH</label><label class="setting-row">AUDIO VOLUME <b id="volume-value">70%</b><input id="volume" type="range" min="0" max="100" value="70"></label><label class="setting-row">DEFAULT CAMERA<select id="default-camera"><option value="CHASE">F3 / CHASE</option><option value="COCKPIT">F1 / COCKPIT</option><option value="TAIL">F2 / TAIL</option><option value="ORBIT">F4 / ORBIT</option></select></label><label class="setting-row">GRAPHICS QUALITY<select id="quality"><option value="low">LOW / PERFORMANCE</option><option value="medium" selected>MEDIUM / BALANCED</option><option value="high">HIGH / VISUAL</option></select></label>'
-};
-function launch(){setCamera(defaultCamera);started=true;paused=false;menu?.classList.add("leaving");window.setTimeout(()=>menu?.classList.add("hidden"),560);flightHud?.classList.remove("hidden");brief?.classList.add("hidden");audio.start();gameCanvas.focus();}
-document.addEventListener("click",e=>{const el=e.target as HTMLElement;if(el.closest("#start-mission"))launch();const livery=el.closest<HTMLElement>("[data-livery]");if(livery){const mode=(livery.dataset.livery==="DARK"?"DARK":"TACTICAL") as "DARK"|"TACTICAL";jet.setLivery(mode);document.querySelectorAll("[data-livery]").forEach(b=>b.classList.toggle("selected",b===livery));}const cockpitPreview=el.closest("[data-cockpit-preview]");if(cockpitPreview){jet.cockpit.visible=!jet.cockpit.visible;cockpitPreview.textContent=jet.cockpit.visible?"HIDE COCKPIT PREVIEW":"SHOW COCKPIT PREVIEW";}const back=el.closest("[data-back]");if(back){const home=document.querySelector<HTMLButtonElement>('[data-panel="sortie"]');document.querySelectorAll("[data-panel]").forEach(b=>b.classList.toggle("active",b===home));if(panel)panel.innerHTML=panelContent.sortie;}const nav=el.closest<HTMLButtonElement>("[data-panel]");if(nav){document.querySelectorAll("[data-panel]").forEach(b=>b.classList.toggle("active",b===nav));if(panel)panel.innerHTML=panelContent[nav.dataset.panel||"sortie"]; }const mission=el.closest<HTMLButtonElement>("[data-mission]");if(mission){missionMode=mission.dataset.mission||"TRAINING";document.querySelectorAll("[data-mission]").forEach(b=>b.classList.toggle("selected",b===mission));}});
-document.addEventListener("input",e=>{const el=e.target as HTMLInputElement;if(el.id==="sensitivity"){sensitivity=Number(el.value)/100;const out=document.getElementById("sens-value");if(out)out.textContent=el.value+"%";}if(el.id==="volume"){const v=Number(el.value);audio.setVolume(v/100);const out=document.getElementById("volume-value");if(out)out.textContent=v+"%";}});
-document.addEventListener("change",e=>{const el=e.target as HTMLInputElement;if(el.id==="menu-invert"||el.id==="invert-y"){input.invertY=el.checked;const other=document.getElementById(el.id==="menu-invert"?"invert-y":"menu-invert") as HTMLInputElement|null;if(other)other.checked=el.checked;}if(el.id==="default-camera"){defaultCamera=el.value as CameraMode;setCamera(defaultCamera);}if(el.id==="quality"){const q=el.value;renderer.setPixelRatio(q==="low"?.85:q==="high"?Math.min(window.devicePixelRatio,1.5):Math.min(window.devicePixelRatio,1.25));if(scene.fog instanceof THREE.FogExp2)scene.fog.density=q==="low"?.00028:q==="high"?.00014:.00019;resize();}});
-
+const menuSystem=menuRoot?new MenuSystem(menuRoot,{
+ launch:(mission)=>{missionMode=mission;setCamera(defaultCamera);started=true;paused=false;flightHud?.classList.remove("hidden");audio.start();gameCanvas.focus();},
+ resume:()=>{paused=false;if(pauseButton)pauseButton.textContent="PAUSE";},
+ restart:()=>{reset();flightHud?.classList.remove("hidden");},
+ home:()=>{started=false;paused=false;flightHud?.classList.add("hidden");reset();started=false;},
+ camera:(mode)=>setCamera(mode),
+ livery:(mode)=>jet.setLivery(mode as "TACTICAL"|"ARCTIC"|"NIGHT"|"REDLINE"),
+ changed:(s)=>{sensitivity=s.sensitivity;input.invertY=s.invertPitch;defaultCamera=s.defaultCamera;audio.setVolume(s.muted?0:s.volume/100);audio.setEngineVolume(s.engineVolume/100);renderer.setPixelRatio(s.quality==="low"?.85:s.quality==="high"?Math.min(window.devicePixelRatio,1.5):Math.min(window.devicePixelRatio,1.25));if(scene.fog instanceof THREE.FogExp2)scene.fog.density=s.quality==="low"?.00028:s.quality==="high"?.00014:.00019;resize();hud.setUnits(s.units==="metric"?"metric":"imperial");hud.set("speed-unit",s.units==="metric"?"KM/H":"KNOTS");hud.set("altitude-unit",s.units==="metric"?"METERS":"FEET");}
+}):null;
+pauseButton?.addEventListener("click",()=>{paused=true;if(pauseButton)pauseButton.textContent="RESUME";menuSystem?.togglePause(true);});
 const clock=new THREE.Clock();let frameCount=0;
 function render(){
  requestAnimationFrame(render);const dt=Math.min(clock.getDelta(),.05);if(!started||paused){frameCount++;if(frameCount%2===0)return;}else frameCount=0;
