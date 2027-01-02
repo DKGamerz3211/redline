@@ -42,7 +42,8 @@ export class FlightPhysics {
   const cl=THREE.MathUtils.lerp(clLinear,Math.sign(this.aoa||1)*.38,stallBlend);
   const cd0=.022,aspectRatio=this.span*this.span/this.wingArea,induced=cl*cl/(Math.PI*aspectRatio*.82);
   const drag=q*this.wingArea*(cd0+induced+(input.brake?.13:0)+stallBlend*.11);
-  this.velocityDirection.copy(this.velocity).normalize();\n  this.liftAxis.copy(this.up).addScaledVector(this.velocityDirection,-this.up.dot(this.velocityDirection));
+  this.velocityDirection.copy(this.velocity).normalize();
+  this.liftAxis.copy(this.up).addScaledVector(this.velocityDirection,-this.up.dot(this.velocityDirection));
   if(this.liftAxis.lengthSq()<1e-8)this.liftAxis.copy(this.up);else this.liftAxis.normalize();
   const lift=q*this.wingArea*cl;
   const groundEffect=1+(.18* (1-THREE.MathUtils.smoothstep(Math.max(0,this.position.y),8,45)));
