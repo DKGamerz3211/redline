@@ -21,7 +21,7 @@ export class FlightPhysics {
   const h=dt/2;
   for(let i=0;i<2;i++)this.integrate(h,input);
   this.speed=this.velocity.length();
-  this.gLoad=Math.sqrt(this.acceleration.x*this.acceleration.x+(this.acceleration.y-9.81)*(this.acceleration.y-9.81)+this.acceleration.z*this.acceleration.z)/9.81;
+  this.gLoad=Math.sqrt(this.acceleration.x*this.acceleration.x+(this.acceleration.y+9.81)*(this.acceleration.y+9.81)+this.acceleration.z*this.acceleration.z)/9.81;
  }
  private integrate(dt:number,input:FlightInput){
   this.targetThrottle=THREE.MathUtils.clamp(this.targetThrottle+input.throttle*dt*.45,0,1);
