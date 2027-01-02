@@ -26,12 +26,7 @@ export class FlightPhysics {
     const authority = THREE.MathUtils.clamp(airspeed/115,.08,1.25);
     this.stall = airspeed < 67;
     const stallFactor = THREE.MathUtils.clamp((airspeed-25)/42,.08,1);
-    const desired = new THREE.Vector3(
-      input.pitch*(input.invertY?-1:1)*.72*authority,
-      input.yaw*.34*authority-beta*.8,
-      -input.roll*.98*authority
-    );
-    const damping = new THREE.Vector3(1.9,2.6,2.4);
+    this.desired.set(input.pitch*(input.invertY?-1:1)*.72*authority,input.yaw*.34*authority-beta*.8,-input.roll*.98*authority);
     this.angularVelocity.x = THREE.MathUtils.damp(this.angularVelocity.x,this.desired.x,this.damping.x,dt);
     this.angularVelocity.y = THREE.MathUtils.damp(this.angularVelocity.y,this.desired.y,this.damping.y,dt);
     this.angularVelocity.z = THREE.MathUtils.damp(this.angularVelocity.z,this.desired.z,this.damping.z,dt);
@@ -44,7 +39,7 @@ export class FlightPhysics {
     this.velocityDirection.copy(this.velocity).normalize();
     this.liftDirection.copy(this.up).addScaledVector(this.velocityDirection,-this.up.dot(this.velocityDirection)).normalize();
     const induced = cl*cl*.035;
-    const drag = q*this.wingArea*(.024+induced+(input.brake?.12:0));
+    const drag = q*this.wingArea*(.024+induced+(input.brake ? .12 : 0));
     this.force.copy(this.forward).multiplyScalar(this.throttle*98000)
       .addScaledVector(this.liftDirection,lift)
       .addScaledVector(this.velocity,-drag/airspeed)
