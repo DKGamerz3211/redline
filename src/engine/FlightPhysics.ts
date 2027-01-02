@@ -10,8 +10,8 @@ export class FlightPhysics {
   speed = 125; throttle = .62; gLoad = 1; aoa = 0; stall = false;
   private forward = new THREE.Vector3(); private up = new THREE.Vector3();
   private localVelocity = new THREE.Vector3(); private force = new THREE.Vector3();
-  private liftDirection = new THREE.Vector3(); private inverse = new THREE.Quaternion();
-  private readonly mass = 14500; private readonly wingArea = 34;
+  private liftDirection = new THREE.Vector3(); private inverse = new THREE.Quaternion(); private velocityDirection = new THREE.Vector3(); private desired = new THREE.Vector3(); private damping = new THREE.Vector3(1.9,2.6,2.4); private omega = new THREE.Quaternion(); private euler = new THREE.Euler(); private gravity = new THREE.Vector3(0,-14500*9.81,0);
+  private readonly mass = 14500; private readonly wingArea = 38;
   step(dt:number,input:FlightInput) {
     this.throttle = THREE.MathUtils.clamp(this.throttle + input.throttle*dt*.32,0,1);
     this.forward.set(0,0,-1).applyQuaternion(this.rotation);
@@ -32,22 +32,22 @@ export class FlightPhysics {
       -input.roll*.98*authority
     );
     const damping = new THREE.Vector3(1.9,2.6,2.4);
-    this.angularVelocity.x = THREE.MathUtils.damp(this.angularVelocity.x,desired.x,damping.x,dt);
-    this.angularVelocity.y = THREE.MathUtils.damp(this.angularVelocity.y,desired.y,damping.y,dt);
-    this.angularVelocity.z = THREE.MathUtils.damp(this.angularVelocity.z,desired.z,damping.z,dt);
+    this.angularVelocity.x = THREE.MathUtils.damp(this.angularVelocity.x,this.desired.x,this.damping.x,dt);
+    this.angularVelocity.y = THREE.MathUtils.damp(this.angularVelocity.y,this.desired.y,this.damping.y,dt);
+    this.angularVelocity.z = THREE.MathUtils.damp(this.angularVelocity.z,this.desired.z,this.damping.z,dt);
     const omega = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.angularVelocity.x*dt,this.angularVelocity.y*dt,this.angularVelocity.z*dt,"XYZ"));
     this.rotation.multiply(omega).normalize();
     this.forward.set(0,0,-1).applyQuaternion(this.rotation);
     this.up.set(0,1,0).applyQuaternion(this.rotation);
-    const cl = THREE.MathUtils.clamp(.24 + this.aoa*4.2,-.38,1.48)*stallFactor;
+    const cl = THREE.MathUtils.clamp(.48 + this.aoa*4.2,-.38,1.62)*stallFactor;
     const lift = q*this.wingArea*cl;
-    this.liftDirection.copy(this.up).addScaledVector(this.velocity.clone().normalize(),-this.up.dot(this.velocity.clone().normalize())).normalize();
+    this.velocityDirection.copy(this.velocity).normalize();\n    this.liftDirection.copy(this.up).addScaledVector(this.velocityDirection,-this.up.dot(this.velocityDirection)).normalize();
     const induced = cl*cl*.035;
     const drag = q*this.wingArea*(.024+induced+(input.brake?.12:0));
     this.force.copy(this.forward).multiplyScalar(this.throttle*98000)
       .addScaledVector(this.liftDirection,lift)
       .addScaledVector(this.velocity,-drag/airspeed)
-      .add(new THREE.Vector3(0,-this.mass*9.81,0));
+      .add(this.gravity);
     this.acceleration.copy(this.force).multiplyScalar(1/this.mass);
     this.velocity.addScaledVector(this.acceleration,dt);
     if(this.velocity.length()>410)this.velocity.setLength(410);
