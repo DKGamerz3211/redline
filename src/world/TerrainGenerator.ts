@@ -53,7 +53,7 @@ export function createOcean(){
  const material=new THREE.ShaderMaterial({
   uniforms:{uTime:{value:0}},
   vertexShader:`varying vec3 vWorld;varying vec3 vNormal;uniform float uTime;
-   void main(){vec3 p=position;float a=sin(p.x*.002+uTime*.55)*1.2+cos(p.y*.0017-uTime*.42)*.9;p.z+=a;
+   void main(){vec3 p=position;float a=sin(p.x*.002+uTime*.55)*.22+cos(p.y*.0017-uTime*.42)*.16;p.z+=a;
    vec4 world=modelMatrix*vec4(p,1.0);vWorld=world.xyz;vNormal=normalize(mat3(modelMatrix)*normal);
    gl_Position=projectionMatrix*viewMatrix*world;}`,
   fragmentShader:`varying vec3 vWorld;varying vec3 vNormal;uniform float uTime;
@@ -73,5 +73,5 @@ export function createOcean(){
     gl_FragColor=vec4(col,1.0);
    }`
  });
- const ocean=new THREE.Mesh(geometry,material);ocean.rotation.x=-Math.PI/2;ocean.position.y=-1;return ocean;
+ const ocean=new THREE.Mesh(geometry,material);ocean.rotation.x=-Math.PI/2;ocean.position.y=-40.5;return ocean;
 }
