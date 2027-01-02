@@ -11,9 +11,14 @@ export class FlightPhysics {
  speed=125;throttle=.62;gLoad=1;aoa=0;beta=0;stall=false;
  readonly mass=14500;readonly wingArea=38;readonly span=11.5;
  private readonly inertia=new THREE.Vector3(82000,610000,690000);
- private readonly localVelocity=new THREE.Vector3();\n private readonly worldForce=new THREE.Vector3();
- private readonly forward=new THREE.Vector3();\n private readonly up=new THREE.Vector3();\n private readonly liftAxis=new THREE.Vector3();
- private readonly inverse=new THREE.Quaternion();\n private readonly deltaQ=new THREE.Quaternion();\n private readonly omegaAxis=new THREE.Vector3();
+ private readonly localVelocity=new THREE.Vector3();
+ private readonly worldForce=new THREE.Vector3();
+ private readonly forward=new THREE.Vector3();
+ private readonly up=new THREE.Vector3();
+ private readonly liftAxis=new THREE.Vector3();
+ private readonly inverse=new THREE.Quaternion();
+ private readonly deltaQ=new THREE.Quaternion();
+ private readonly omegaAxis=new THREE.Vector3();
  private readonly gravity=new THREE.Vector3(0,-9.81,0);
  private readonly velocityDirection=new THREE.Vector3();
  private readonly rho=1.225;private targetThrottle=.62;
