@@ -1,4 +1,7 @@
 import * as THREE from "three";
+import {EffectComposer} from "three/addons/postprocessing/EffectComposer.js";
+import {RenderPass} from "three/addons/postprocessing/RenderPass.js";
+import {UnrealBloomPass} from "three/addons/postprocessing/UnrealBloomPass.js";
 import "./styles.css";
 import {FlightPhysics,FixedStepLoop,type FlightInput} from "./engine/FlightPhysics";
 import {createTerrain,createOcean,terrainHeight} from "./world/TerrainGenerator";
@@ -12,11 +15,16 @@ if(!canvas)throw new Error("Missing game canvas.");
 const gameCanvas=canvas as HTMLCanvasElement;
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,stencil:false,powerPreference:"high-performance",precision:"mediump"});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const composer=new EffectComposer(renderer);
 const scene=new THREE.Scene();scene.fog=new THREE.FogExp2("#9bb7c7",.00019);
 const camera=new THREE.PerspectiveCamera(68,1,.5,15000);
 const sky=new THREE.Mesh(new THREE.SphereGeometry(9000,24,12),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,vertexShader:"varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",fragmentShader:"varying vec3 vP;void main(){float h=normalize(vP).y;vec3 low=vec3(.72,.82,.88);vec3 high=vec3(.12,.31,.49);vec3 col=mix(low,high,smoothstep(-.12,.82,h));gl_FragColor=vec4(col,1.0);}"}));scene.add(sky);
-scene.add(new THREE.HemisphereLight("#dceeff","#465b48",2));
-const sun=new THREE.DirectionalLight("#fff0d9",2.4);sun.position.set(-900,1400,400);scene.add(sun);
+scene.add(new THREE.HemisphereLight("#c9e2ff","#655b48",1.35));
+const sun=new THREE.DirectionalLight("#fff0d9",3.1);sun.position.set(-900,1400,400);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-1200;sun.shadow.camera.right=1200;sun.shadow.camera.top=1200;sun.shadow.camera.bottom=-1200;sun.shadow.bias=-.00015;scene.add(sun);
+const sunDirection=sun.position.clone().normalize();
+const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(78,20,14),new THREE.MeshBasicMaterial({color:"#fff1ce"}));scene.add(sunDisc);
+const envScene=new THREE.Scene();envScene.background=new THREE.Color("#8ba9c0");const pmrem=new THREE.PMREMGenerator(renderer);const envTarget=pmrem.fromScene(envScene,.04);scene.environment=envTarget.texture;pmrem.dispose();
+composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth,window.innerHeight),.42,.55,.82));
 const ocean=createOcean();scene.add(ocean);const terrain=createTerrain();scene.add(terrain);scene.add(createAirfield());
 const jet=new FighterJet();scene.add(jet.root);
 const physics=new FlightPhysics(),loop=new FixedStepLoop(),hud=new HUD(),audio=new AudioEngine();
@@ -86,11 +94,11 @@ function render(){
  else{camDesired.copy(p).addScaledVector(forward,-42).addScaledVector(up,11).addScaledVector(right,3);lookTarget.copy(p).addScaledVector(forward,12);}
  if(!started){const t=clock.elapsedTime;camDesired.set(Math.sin(t*.055)*155,245+Math.sin(t*.09)*13,Math.cos(t*.055)*155+190);lookTarget.copy(p);lookTarget.y+=12;lookTarget.z-=25;}
  camTarget.lerp(camDesired,1-Math.exp(-5.5*dt));camera.position.copy(camTarget);camera.lookAt(lookTarget);const nextFov=THREE.MathUtils.damp(camera.fov,68+physics.throttle*8,3,dt);if(Math.abs(nextFov-camera.fov)>.03){camera.fov=nextFov;camera.updateProjectionMatrix();}
- (ocean.material as THREE.ShaderMaterial).uniforms.uTime.value=clock.elapsedTime;sky.position.copy(camera.position);sunDisc.position.copy(camera.position).addScaledVector(sun.position.clone().normalize(),7800);
+ (ocean.material as THREE.ShaderMaterial).uniforms.uTime.value=clock.elapsedTime;sky.position.copy(camera.position);sunDisc.position.copy(camera.position).addScaledVector(sunDirection,7800);sky.position.copy(camera.position);sunDisc.position.copy(camera.position).addScaledVector(sun.position.clone().normalize(),7800);
  if(started&&!paused&&missionMode!=="FREE"){for(let i=0;i<checkpoints.length;i++){const cp=checkpoints[i];if(cp.visible&&p.distanceTo(cp.position)<48){cp.visible=false;passed++;audio.checkpoint();}}
  const target=missionMode==="FREE"?undefined:checkpoints.find(c=>c.visible);const distance=target?p.distanceTo(target.position):0;const heading=Math.atan2(-physics.velocity.x,-physics.velocity.z)*180/Math.PI;aircraftEuler.setFromQuaternion(physics.rotation,"XYZ");const ladder=document.getElementById("attitude-ladder");if(ladder)ladder.style.transform="rotate("+(-aircraftEuler.z*180/Math.PI)+"deg) translateY("+(aircraftEuler.x*115)+"px)";const arrow=document.getElementById("target-arrow");if(arrow&&target){const bearing=Math.atan2(target.position.x-p.x,-(target.position.z-p.z))*180/Math.PI;arrow.style.transform="rotate("+(bearing-heading)+"deg)";}
  hud.update({speed:physics.speed,altitude:p.y,heading,throttle:physics.throttle,g:physics.gLoad,time:elapsed,passed,distance,camera:cameraMode,stall:physics.stall});audio.update(physics.throttle,physics.speed);}
- renderer.render(scene,camera);
+ composer.render();
 }
-function resize(){const w=gameCanvas.clientWidth,h=Math.max(1,gameCanvas.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
+function resize(){const w=gameCanvas.clientWidth,h=Math.max(1,gameCanvas.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);composer.setSize(w,h);}
 new ResizeObserver(resize).observe(gameCanvas);resize();setCamera("CHASE");jet.root.position.copy(physics.position);render();
