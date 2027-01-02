@@ -28,7 +28,7 @@ const envScene=new THREE.Scene();envScene.background=new THREE.Color("#8ba9c0");
 composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth,window.innerHeight),.14,.22,.94));
 const ocean=createOcean();scene.add(ocean);const terrain=createTerrain();scene.add(terrain);scene.add(createAirfield());
 const jet=new FighterJet();scene.add(jet.root);
-const physics=new FlightPhysics(),loop=new FixedStepLoop(),hud=new HUD(),audio=new AudioEngine();
+const physics=new FlightPhysics(),loop=new FixedStepLoop(),hud=new HUD(),audio=new AudioEngine();physics.position.set(0,terrainHeight(0,-850)+3,-850);physics.velocity.set(0,0,0);
 type CameraMode="CHASE"|"COCKPIT"|"TAIL"|"ORBIT";let cameraMode:CameraMode="CHASE";
 const checkpoints:THREE.Vector3[]=[];const checkpointActive:boolean[]=[];const ringMaterial=new THREE.MeshBasicMaterial({color:"#ffc66b"});
 const ringGeometry=new THREE.TorusGeometry(32,2.2,8,32);const checkpointBatch=new THREE.InstancedMesh(ringGeometry,ringMaterial,8);const checkpointDummy=new THREE.Object3D();
@@ -43,7 +43,7 @@ const menuRoot=document.getElementById("start-screen"),flightHud=document.getEle
 const setCamera=(m:CameraMode)=>{cameraMode=m;hud.set("camera-mode",m);document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.classList.toggle("selected",b.dataset.view===m));};
 document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.addEventListener("click",()=>setCamera(b.dataset.view as CameraMode)));
 
-function reset(){physics.reset();previousPosition.copy(physics.position);previousRotation.copy(physics.rotation);jet.root.position.copy(physics.position);jet.airframe.quaternion.copy(physics.rotation);passed=0;checkpointActive.fill(true);for(let i=0;i<checkpoints.length;i++){checkpointDummy.position.copy(checkpoints[i]);checkpointDummy.scale.setScalar(1);checkpointDummy.updateMatrix();checkpointBatch.setMatrixAt(i,checkpointDummy.matrix);}checkpointBatch.instanceMatrix.needsUpdate=true;hud.set("mission-progress","00 / 08");started=true;paused=false;document.getElementById("crash-screen")?.classList.add("hidden");if(pauseButton)pauseButton.textContent="PAUSE";}
+function reset(){physics.reset();previousPosition.copy(physics.position);previousRotation.copy(physics.rotation);jet.root.position.copy(physics.position);jet.airframe.quaternion.copy(physics.rotation);passed=0;elapsed=0;checkpointActive.fill(true);for(let i=0;i<checkpoints.length;i++){checkpointDummy.position.copy(checkpoints[i]);checkpointDummy.scale.setScalar(1);checkpointDummy.updateMatrix();checkpointBatch.setMatrixAt(i,checkpointDummy.matrix);}checkpointBatch.instanceMatrix.needsUpdate=true;hud.set("mission-progress","00 / 08");started=true;paused=false;document.getElementById("crash-screen")?.classList.add("hidden");if(pauseButton)pauseButton.textContent="PAUSE";}
 document.addEventListener("redline-reset",()=>reset());
 function onKey(e:KeyboardEvent,down:boolean){const k=e.key.toLowerCase();if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();if(down)keys.add(k);else keys.delete(k);if(!down)return;
  if(k==="c")setCamera(cameraMode==="CHASE"?"COCKPIT":cameraMode==="COCKPIT"?"TAIL":cameraMode==="TAIL"?"ORBIT":"CHASE");
@@ -70,10 +70,10 @@ function physicsStep(dt:number){if(!started||paused)return;
 
 let sensitivity=1,missionMode="TRAINING",defaultCamera:CameraMode="CHASE";
 const menuSystem=menuRoot?new MenuSystem(menuRoot,{
- launch:(mission)=>{missionMode=mission;setCamera(defaultCamera);started=true;paused=false;flightHud?.classList.remove("hidden");audio.start();const s=menuSystem?.getSettings();audio.setVolume(s?.muted?0:(s?.volume??70)/100);audio.setEngineVolume((s?.engineVolume??65)/100);gameCanvas.focus();},
+ launch:(mission,spawn)=>{missionMode=mission;reset();if(spawn==="RUNWAY"){physics.position.set(0,terrainHeight(0,-850)+3,-850);physics.velocity.set(0,0,0);physics.rotation.identity();physics.angularVelocity.set(0,0,0);previousPosition.copy(physics.position);previousRotation.identity();}setCamera(defaultCamera);started=true;paused=false;flightHud?.classList.remove("hidden");audio.start();const s=menuSystem?.getSettings();audio.setVolume(s?.muted?0:(s?.volume??70)/100);audio.setEngineVolume((s?.engineVolume??65)/100);gameCanvas.focus();},
  resume:()=>{paused=false;if(pauseButton)pauseButton.textContent="PAUSE";},
  restart:()=>{reset();flightHud?.classList.remove("hidden");},
- home:()=>{started=false;paused=false;flightHud?.classList.add("hidden");reset();started=false;},
+ home:()=>{started=false;paused=false;flightHud?.classList.add("hidden");reset();physics.position.set(0,terrainHeight(0,-850)+3,-850);physics.velocity.set(0,0,0);previousPosition.copy(physics.position);previousRotation.identity();started=false;},
  camera:(mode)=>setCamera(mode),
  livery:(mode)=>jet.setLivery(mode as "TACTICAL"|"ARCTIC"|"NIGHT"|"REDLINE"),
  changed:(s)=>{sensitivity=s.sensitivity;input.invertY=s.invertPitch;defaultCamera=s.defaultCamera;audio.setVolume(s.muted?0:s.volume/100);audio.setEngineVolume(s.engineVolume/100);renderer.setPixelRatio(s.quality==="low"?.85:s.quality==="high"?Math.min(window.devicePixelRatio,1.5):Math.min(window.devicePixelRatio,1.25));if(scene.fog instanceof THREE.FogExp2)scene.fog.density=s.quality==="low"?.00028:s.quality==="high"?.00014:.00019;resize();hud.setUnits(s.units==="metric"?"metric":"imperial");hud.set("speed-unit",s.units==="metric"?"KM/H":"KNOTS");hud.set("altitude-unit",s.units==="metric"?"METERS":"FEET");}
