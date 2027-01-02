@@ -29,11 +29,11 @@ const cloudBatch=new THREE.InstancedMesh(cloudGeo,cloudMat,72),dummy=new THREE.O
 for(let i=0;i<24;i++)for(let j=0;j<3;j++){const x=(Math.random()-.5)*7200,y=350+Math.random()*1150,z=-4800+Math.random()*8000,size=38+Math.random()*36;dummy.position.set(x+(j-1)*size*.9,y+Math.random()*15,z);dummy.scale.set(size,size*.48,size*1.4);dummy.updateMatrix();cloudBatch.setMatrixAt(i*3+j,dummy.matrix);}scene.add(cloudBatch);
 const input:FlightInput={pitch:0,roll:0,yaw:0,throttle:0,brake:false,invertY:false};
 const keys=new Set<string>();let started=false,paused=false,passed=0,elapsed=0,orbitYaw=0,orbitPitch=.22,drag=false,lastX=0,lastY=0;
-const start=document.getElementById("start-mission"),menu=document.getElementById("start-screen"),flightHud=document.getElementById("flight-hud"),brief=document.getElementById("briefing"),pauseButton=document.getElementById("pause-game");
+const menu=document.getElementById("start-screen"),flightHud=document.getElementById("flight-hud"),brief=document.getElementById("briefing"),pauseButton=document.getElementById("pause-game");
 const setCamera=(m:CameraMode)=>{cameraMode=m;hud.set("camera-mode",m);document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.classList.toggle("selected",b.dataset.view===m));};
 document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.addEventListener("click",()=>setCamera(b.dataset.view as CameraMode)));
 document.getElementById("open-briefing")?.addEventListener("click",()=>brief?.classList.toggle("hidden"));document.getElementById("close-briefing")?.addEventListener("click",()=>brief?.classList.add("hidden"));
-start?.addEventListener("click",()=>{started=true;paused=false;menu?.classList.add("hidden");flightHud?.classList.remove("hidden");brief?.classList.add("hidden");audio.start();canvas.focus();});
+
 pauseButton?.addEventListener("click",()=>{paused=!paused;if(pauseButton)pauseButton.textContent=paused?"RESUME":"PAUSE";});
 document.getElementById("invert-y")?.addEventListener("change",e=>input.invertY=(e.currentTarget as HTMLInputElement).checked);
 function reset(){physics.reset();previousPosition.copy(physics.position);previousRotation.copy(physics.rotation);jet.root.position.copy(physics.position);jet.airframe.quaternion.copy(physics.rotation);passed=0;checkpoints.forEach(c=>c.visible=true);hud.set("mission-progress","00 / 08");started=true;paused=false;document.getElementById("crash-screen")?.classList.add("hidden");if(pauseButton)pauseButton.textContent="PAUSE";}
@@ -58,7 +58,7 @@ function physicsStep(dt:number){if(!started||paused)return;
  input.throttle=(keys.has("shift")?1:0)-(keys.has("control")?1:0);input.brake=keys.has("b")||keys.has(" ");
  previousPosition.copy(physics.position);previousRotation.copy(physics.rotation);physics.step(dt,input);elapsed+=dt;
  const ground=terrainHeight(physics.position.x,physics.position.z);
- if(physics.position.y<Math.max(ground,0)+4){started=false;document.getElementById("crash-screen")?.classList.remove("hidden");}
+ if(physics.position.y<Math.max(ground,0)+3){physics.position.y=Math.max(ground,0)+3;physics.velocity.y=Math.max(0,physics.velocity.y*.12);physics.angularVelocity.multiplyScalar(.55);if(physics.speed>85){started=false;document.getElementById("crash-screen")?.classList.remove("hidden");}}
 };
 
 let sensitivity=1,missionMode="TRAINING";
