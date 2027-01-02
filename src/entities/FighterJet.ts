@@ -33,6 +33,6 @@ export class FighterJet {
   this.rudderL.rotation.y=input.yaw*.2;this.rudderR.rotation.y=input.yaw*.2;this.airbrake.rotation.x=input.brake?-.75:0;
   for(const f of this.flames){f.scale.y=.35+input.throttle*1.4+Math.sin(performance.now()*.03)*.05;(f.material as THREE.MeshBasicMaterial).opacity=.08+input.throttle*.72;}
   const visible=input.speed>175&&Math.abs(input.g)>2.2;
-  for(const t of this.contrails){(t.material as THREE.MeshBasicMaterial).opacity=visible?.35:0;t.scale.y=visible?Math.min(18,input.speed*.045):.01;}
+  for(const t of this.contrails){(t.material as THREE.MeshBasicMaterial).opacity=visible ? .35 : 0;t.scale.y=visible?Math.min(18,input.speed*.045):.01;}
  }
 }
