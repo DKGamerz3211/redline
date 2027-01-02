@@ -66,7 +66,7 @@ export class FighterJet {
   this.strobe=new THREE.PointLight(0xffffff,0,45,2);this.strobe.position.set(0,.3,8.4);this.airframe.add(this.strobe);
   this.exhaustLight=new THREE.PointLight(0xff762d,0,55,2);this.exhaustLight.position.set(0,-.2,10);this.airframe.add(this.exhaustLight);
  }
- setLivery(mode:"TACTICAL"|"DARK"){this.hullMaterial.color.set(mode==="DARK"?"#26313a":"#596874");this.hullMaterial.roughness=mode==="DARK"?.58:.42;}
+ setLivery(mode:"TACTICAL"|"ARCTIC"|"NIGHT"|"REDLINE"){const palette={TACTICAL:"#596874",ARCTIC:"#dfe9ee",NIGHT:"#202831",REDLINE:"#a8323b"};this.hullMaterial.color.set(palette[mode]);this.hullMaterial.roughness=mode==="NIGHT"?.58:.42;}
  update(input:{pitch:number;roll:number;yaw:number;throttle:number;brake:boolean;g:number;speed:number}){
   this.leftAileron.rotation.z=input.roll*.24;this.rightAileron.rotation.z=-input.roll*.24;
   this.leftElevator.rotation.x=input.pitch*.18;this.rightElevator.rotation.x=input.pitch*.18;
