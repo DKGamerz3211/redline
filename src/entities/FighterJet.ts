@@ -46,7 +46,7 @@ export class FighterJet {
   interior(new THREE.BoxGeometry(2.05,.2,1.15),panelMat,0,.08,-4.25,-.12);
   interior(new THREE.BoxGeometry(1.92,.12,.35),cockpitDark,0,.24,-3.72,-.18);
   for(const side of [-1,1]){
-   const screen=interior(new THREE.BoxGeometry(.57,.38,.035),screenMat,side*.57,.23,-4.22,-.16);
+   const screen=interior(new THREE.BoxGeometry(.57,.38,.035),screenMat,side*.57,.23,-4.19,-.16);
    screen.material=screenMat;
    interior(new THREE.BoxGeometry(.64,.44,.045),cockpitDark,side*.57,.23,-4.19,-.16);
    interior(new THREE.BoxGeometry(.52,.32,.012),glassGlow,side*.57,.23,-4.16,-.16);
