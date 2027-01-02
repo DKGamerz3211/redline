@@ -9,14 +9,14 @@ export class FlightPhysics {
  readonly angularVelocity=new THREE.Vector3();
  readonly acceleration=new THREE.Vector3();
  speed=125;throttle=.62;gLoad=1;aoa=0;beta=0;stall=false;
- readonly mass=14500;readonly wingArea=38;readonly span=11.5;readonly meanChord=3.4;
+ readonly mass=14500;readonly wingArea=38;readonly span=11.5;
  private readonly inertia=new THREE.Vector3(82000,610000,690000);
- private readonly force=new THREE.Vector3(),localVelocity=new THREE.Vector3(),worldForce=new THREE.Vector3();
- private readonly forward=new THREE.Vector3(),up=new THREE.Vector3(),right=new THREE.Vector3(),liftAxis=new THREE.Vector3();
+ private readonly localVelocity=new THREE.Vector3(),worldForce=new THREE.Vector3();
+ private readonly forward=new THREE.Vector3(),up=new THREE.Vector3(),liftAxis=new THREE.Vector3();
  private readonly inverse=new THREE.Quaternion(),deltaQ=new THREE.Quaternion(),omegaAxis=new THREE.Vector3();
  private readonly gravity=new THREE.Vector3(0,-9.81,0);
- private readonly airVelocity=new THREE.Vector3();private readonly velocityDirection=new THREE.Vector3();
- private readonly rho=1.225;private targetThrottle=.62;private spoolRate=0;
+ private readonly velocityDirection=new THREE.Vector3();
+ private readonly rho=1.225;private targetThrottle=.62;
  step(dt:number,input:FlightInput){
   const h=dt/2;
   for(let i=0;i<2;i++)this.integrate(h,input);
@@ -28,7 +28,6 @@ export class FlightPhysics {
   this.throttle=THREE.MathUtils.damp(this.throttle,this.targetThrottle,this.targetThrottle>this.throttle?1.15:1.65,dt);
   this.forward.set(0,0,-1).applyQuaternion(this.rotation);
   this.up.set(0,1,0).applyQuaternion(this.rotation);
-  this.right.set(1,0,0).applyQuaternion(this.rotation);
   this.inverse.copy(this.rotation).invert();
   this.localVelocity.copy(this.velocity).applyQuaternion(this.inverse);
   const vx=-this.localVelocity.z,vy=this.localVelocity.y,vz=this.localVelocity.x;
