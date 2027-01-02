@@ -13,7 +13,7 @@ const gameCanvas=canvas as HTMLCanvasElement;
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,stencil:false,powerPreference:"high-performance",precision:"mediump"});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 const scene=new THREE.Scene();scene.fog=new THREE.FogExp2("#9bb7c7",.00019);
-const camera=new THREE.PerspectiveCamera(68,1,.2,16000);
+const camera=new THREE.PerspectiveCamera(68,1,.5,15000);
 const sky=new THREE.Mesh(new THREE.SphereGeometry(9000,24,12),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,vertexShader:"varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",fragmentShader:"varying vec3 vP;void main(){float h=normalize(vP).y;vec3 low=vec3(.72,.82,.88);vec3 high=vec3(.12,.31,.49);vec3 col=mix(low,high,smoothstep(-.12,.82,h));gl_FragColor=vec4(col,1.0);}"}));scene.add(sky);
 scene.add(new THREE.HemisphereLight("#dceeff","#465b48",2));
 const sun=new THREE.DirectionalLight("#fff0d9",2.4);sun.position.set(-900,1400,400);scene.add(sun);
@@ -50,7 +50,7 @@ canvas.addEventListener("pointermove",e=>{if(!drag||cameraMode!=="ORBIT")return;
 canvas.addEventListener("wheel",e=>{orbitPitch=THREE.MathUtils.clamp(orbitPitch+e.deltaY*.0004,-.4,1.05);},{passive:true});
 document.querySelectorAll<HTMLButtonElement>("[data-touch-key]").forEach(button=>{const key=button.dataset.touchKey;if(!key)return;button.addEventListener("pointerdown",e=>{e.preventDefault();keys.add(key);button.setPointerCapture(e.pointerId);});const release=()=>keys.delete(key);button.addEventListener("pointerup",release);button.addEventListener("pointercancel",release);button.addEventListener("lostpointercapture",release);});
 const camTarget=new THREE.Vector3(),camDesired=new THREE.Vector3(),forward=new THREE.Vector3(),up=new THREE.Vector3(),right=new THREE.Vector3(),lookTarget=new THREE.Vector3();
-const previousPosition=new THREE.Vector3(),previousRotation=new THREE.Quaternion(),renderPosition=new THREE.Vector3(),renderRotation=new THREE.Quaternion(),aircraftEuler=new THREE.Euler();
+const previousPosition=new THREE.Vector3(),previousRotation=new THREE.Quaternion(),renderPosition=new THREE.Vector3(),renderRotation=new THREE.Quaternion(),aircraftEuler=new THREE.Euler();previousPosition.copy(physics.position);previousRotation.copy(physics.rotation);renderPosition.copy(physics.position);renderRotation.copy(physics.rotation);
 function physicsStep(dt:number){if(!started||paused)return;
  input.pitch=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0);
  input.roll=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0);
@@ -64,12 +64,13 @@ const clock=new THREE.Clock();
 function render(){
  requestAnimationFrame(render);const dt=Math.min(clock.getDelta(),.05);
  const alpha=loop.advance(dt,physicsStep);
- if(started&&!paused){renderPosition.lerpVectors(previousPosition,physics.position,alpha);renderRotation.copy(previousRotation).slerp(physics.rotation,alpha);jet.root.position.copy(renderPosition);jet.airframe.quaternion.copy(renderRotation);jet.update({pitch:input.pitch,roll:input.roll,yaw:input.yaw,throttle:physics.throttle,brake:input.brake,g:physics.gLoad,speed:physics.speed});}
- const p=physics.position;forward.set(0,0,-1).applyQuaternion(physics.rotation);up.set(0,1,0).applyQuaternion(physics.rotation);right.set(1,0,0).applyQuaternion(physics.rotation);
+ renderPosition.lerpVectors(previousPosition,physics.position,alpha);renderRotation.copy(previousRotation).slerp(physics.rotation,alpha);jet.root.position.copy(renderPosition);jet.airframe.quaternion.copy(renderRotation);jet.update({pitch:input.pitch,roll:input.roll,yaw:input.yaw,throttle:physics.throttle,brake:input.brake,g:physics.gLoad,speed:physics.speed});
+ const p=renderPosition;forward.set(0,0,-1).applyQuaternion(renderRotation);up.set(0,1,0).applyQuaternion(renderRotation);right.set(1,0,0).applyQuaternion(renderRotation);
  if(cameraMode==="COCKPIT"){camDesired.copy(p).addScaledVector(forward,1.1).addScaledVector(up,1.2);lookTarget.copy(p).addScaledVector(forward,150).addScaledVector(up,2);}
  else if(cameraMode==="TAIL"){camDesired.copy(p).addScaledVector(forward,-22).addScaledVector(up,5);lookTarget.copy(p).addScaledVector(forward,20);}
  else if(cameraMode==="ORBIT"){camDesired.set(Math.sin(orbitYaw)*Math.cos(orbitPitch)*85,Math.sin(orbitPitch)*85+8,Math.cos(orbitYaw)*Math.cos(orbitPitch)*85).add(p);lookTarget.copy(p);}
  else{camDesired.copy(p).addScaledVector(forward,-42).addScaledVector(up,11).addScaledVector(right,3);lookTarget.copy(p).addScaledVector(forward,12);}
+ if(!started){const t=clock.elapsedTime;camDesired.set(Math.sin(t*.055)*155,245+Math.sin(t*.09)*13,Math.cos(t*.055)*155+190);lookTarget.copy(p);lookTarget.y+=12;lookTarget.z-=25;}
  camTarget.lerp(camDesired,1-Math.exp(-5.5*dt));camera.position.copy(camTarget);camera.lookAt(lookTarget);const nextFov=THREE.MathUtils.damp(camera.fov,68+physics.throttle*8,3,dt);if(Math.abs(nextFov-camera.fov)>.03){camera.fov=nextFov;camera.updateProjectionMatrix();}
  (ocean.material as THREE.ShaderMaterial).uniforms.uTime.value=clock.elapsedTime;
  if(started&&!paused){for(let i=0;i<checkpoints.length;i++){const cp=checkpoints[i];if(cp.visible&&p.distanceTo(cp.position)<48){cp.visible=false;passed++;audio.checkpoint();}}
