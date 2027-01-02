@@ -8,7 +8,7 @@ export class FlightPhysics {
  readonly rotation=new THREE.Quaternion();
  readonly angularVelocity=new THREE.Vector3();
  readonly acceleration=new THREE.Vector3();
- speed=140;throttle=.48;gLoad=1;aoa=0;beta=0;stall=false;
+ speed=140;throttle=.29;gLoad=1;aoa=0;beta=0;stall=false;
  readonly mass=14500;readonly wingArea=38;readonly span=11.5;
  private readonly inertia=new THREE.Vector3(610000,690000,82000);
  private readonly localVelocity=new THREE.Vector3();
@@ -22,7 +22,7 @@ export class FlightPhysics {
  private readonly gravity=new THREE.Vector3(0,-9.81,0);
  private readonly velocityDirection=new THREE.Vector3();
  private readonly rho=1.225;
- private targetThrottle=.48;
+ private targetThrottle=.29;
  private readonly trimSpeed=140;
  private readonly trimCL=(this.mass*9.81)/(.5*this.rho*this.trimSpeed*this.trimSpeed*this.wingArea);
 
@@ -34,7 +34,7 @@ export class FlightPhysics {
  }
  private integrate(dt:number,input:FlightInput){
   this.targetThrottle=THREE.MathUtils.clamp(this.targetThrottle+input.throttle*dt*.32,0,1);
-  this.throttle=THREE.MathUtils.damp(this.throttle,this.targetThrottle,this.targetThrottle>this.throttle?.72:1.05,dt);
+  this.throttle=THREE.MathUtils.damp(this.throttle,this.targetThrottle,this.targetThrottle>this.throttle ? .72 : 1.05,dt);
   this.forward.set(0,0,-1).applyQuaternion(this.rotation);
   this.bodyUp.set(0,1,0).applyQuaternion(this.rotation);
   this.inverse.copy(this.rotation).invert();
@@ -93,7 +93,7 @@ export class FlightPhysics {
  reset(){
   this.position.set(0,210,260);this.velocity.set(0,0,-this.trimSpeed);this.rotation.identity();
   this.angularVelocity.set(0,0,0);this.acceleration.set(0,0,0);
-  this.throttle=.48;this.targetThrottle=.48;this.speed=this.trimSpeed;
+  this.throttle=.29;this.targetThrottle=.29;this.speed=this.trimSpeed;
   this.gLoad=1;this.aoa=0;this.beta=0;this.stall=false;
  }
 }
