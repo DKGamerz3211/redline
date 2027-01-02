@@ -41,7 +41,8 @@ export class FlightPhysics {
     this.up.set(0,1,0).applyQuaternion(this.rotation);
     const cl = THREE.MathUtils.clamp(.48 + this.aoa*4.2,-.38,1.62)*stallFactor;
     const lift = q*this.wingArea*cl;
-    this.velocityDirection.copy(this.velocity).normalize();\n    this.liftDirection.copy(this.up).addScaledVector(this.velocityDirection,-this.up.dot(this.velocityDirection)).normalize();
+    this.velocityDirection.copy(this.velocity).normalize();
+    this.liftDirection.copy(this.up).addScaledVector(this.velocityDirection,-this.up.dot(this.velocityDirection)).normalize();
     const induced = cl*cl*.035;
     const drag = q*this.wingArea*(.024+induced+(input.brake?.12:0));
     this.force.copy(this.forward).multiplyScalar(this.throttle*98000)
