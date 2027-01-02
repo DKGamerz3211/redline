@@ -52,14 +52,28 @@ document.querySelectorAll<HTMLButtonElement>("[data-touch-key]").forEach(button=
 const camTarget=new THREE.Vector3(),camDesired=new THREE.Vector3(),forward=new THREE.Vector3(),up=new THREE.Vector3(),right=new THREE.Vector3(),lookTarget=new THREE.Vector3();
 const previousPosition=new THREE.Vector3(),previousRotation=new THREE.Quaternion(),renderPosition=new THREE.Vector3(),renderRotation=new THREE.Quaternion(),aircraftEuler=new THREE.Euler();previousPosition.copy(physics.position);previousRotation.copy(physics.rotation);renderPosition.copy(physics.position);renderRotation.copy(physics.rotation);
 function physicsStep(dt:number){if(!started||paused)return;
- input.pitch=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0);
- input.roll=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0);
- input.yaw=(keys.has("e")?1:0)-(keys.has("q")?1:0);
+ input.pitch=((keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0))*sensitivity;
+ input.roll=((keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0))*sensitivity;
+ input.yaw=((keys.has("e")?1:0)-(keys.has("q")?1:0))*sensitivity;
  input.throttle=(keys.has("shift")?1:0)-(keys.has("control")?1:0);input.brake=keys.has("b")||keys.has(" ");
  previousPosition.copy(physics.position);previousRotation.copy(physics.rotation);physics.step(dt,input);elapsed+=dt;
  const ground=terrainHeight(physics.position.x,physics.position.z);
  if(physics.position.y<Math.max(ground,0)+4){started=false;document.getElementById("crash-screen")?.classList.remove("hidden");}
 };
+
+let sensitivity=1,missionMode="TRAINING";
+const panel=document.getElementById("menu-panel");
+const panelContent:Record<string,string>={
+sortie:'<div class="panel-heading"><small>READY ROOM / 01</small><h2>SELECT SORTIE</h2></div><p>Training range is active. Flight systems nominal.</p><button id="start-mission" class="launch-button">LAUNCH SORTIE ↗</button>',
+missions:'<div class="panel-heading"><small>MISSION CONTROL / 02</small><h2>MISSION SELECT</h2></div><div class="mission-options"><button class="mission-option selected" data-mission="TRAINING"><b>TRAINING SORTIE</b><small>8 CHECKPOINTS</small></button><button class="mission-option" data-mission="FREE"><b>FREE FLIGHT</b><small>OPEN AIRSPACE · NO CHECKPOINTS</small></button><button class="mission-option" data-mission="TIME"><b>TIME TRIAL</b><small>8 CHECKPOINTS · BEST TIME</small></button></div><button id="start-mission" class="launch-button">LAUNCH MISSION ↗</button>',
+aircraft:'<div class="panel-heading"><small>HANGAR / 03</small><h2>ACTIVE AIRFRAME</h2></div><p>Twin-engine multirole prototype. Aerodynamic control surfaces, engine spool response, and six-degree-of-freedom flight dynamics are enabled.</p>',
+settings:'<div class="panel-heading"><small>SYSTEM CONFIG / 04</small><h2>FLIGHT SETTINGS</h2></div><label class="setting-row">SENSITIVITY <b id="sens-value">100%</b><input id="sensitivity" type="range" min="35" max="160" value="100"></label><label class="setting-check"><input id="menu-invert" type="checkbox"> INVERT PITCH</label><label class="setting-row">AUDIO VOLUME <b id="volume-value">70%</b><input id="volume" type="range" min="0" max="100" value="70"></label><label class="setting-row">GRAPHICS QUALITY<select id="quality"><option value="low">LOW / PERFORMANCE</option><option value="medium" selected>MEDIUM / BALANCED</option><option value="high">HIGH / VISUAL</option></select></label>'
+};
+function launch(){started=true;paused=false;menu?.classList.add("leaving");window.setTimeout(()=>menu?.classList.add("hidden"),560);flightHud?.classList.remove("hidden");brief?.classList.add("hidden");audio.start();canvas.focus();}
+document.addEventListener("click",e=>{const el=e.target as HTMLElement;if(el.closest("#start-mission"))launch();const nav=el.closest<HTMLButtonElement>("[data-panel]");if(nav){document.querySelectorAll("[data-panel]").forEach(b=>b.classList.toggle("active",b===nav));if(panel)panel.innerHTML=panelContent[nav.dataset.panel||"sortie"]; }const mission=el.closest<HTMLButtonElement>("[data-mission]");if(mission){missionMode=mission.dataset.mission||"TRAINING";document.querySelectorAll("[data-mission]").forEach(b=>b.classList.toggle("selected",b===mission));}});
+document.addEventListener("input",e=>{const el=e.target as HTMLInputElement;if(el.id==="sensitivity"){sensitivity=Number(el.value)/100;const out=document.getElementById("sens-value");if(out)out.textContent=el.value+"%";}if(el.id==="volume"){const v=Number(el.value);audio.setVolume(v/100);const out=document.getElementById("volume-value");if(out)out.textContent=v+"%";}});
+document.addEventListener("change",e=>{const el=e.target as HTMLInputElement;if(el.id==="menu-invert"||el.id==="invert-y"){input.invertY=el.checked;const other=document.getElementById(el.id==="menu-invert"?"invert-y":"menu-invert") as HTMLInputElement|null;if(other)other.checked=el.checked;}if(el.id==="quality"){const q=el.value;renderer.setPixelRatio(q==="low"?.85:q==="high"?Math.min(window.devicePixelRatio,2):Math.min(window.devicePixelRatio,1.35));if(scene.fog instanceof THREE.FogExp2)scene.fog.density=q==="low"?.00028:q==="high"?.00014:.00019;resize();}});
+
 const clock=new THREE.Clock();
 function render(){
  requestAnimationFrame(render);const dt=Math.min(clock.getDelta(),.05);
@@ -73,8 +87,8 @@ function render(){
  if(!started){const t=clock.elapsedTime;camDesired.set(Math.sin(t*.055)*155,245+Math.sin(t*.09)*13,Math.cos(t*.055)*155+190);lookTarget.copy(p);lookTarget.y+=12;lookTarget.z-=25;}
  camTarget.lerp(camDesired,1-Math.exp(-5.5*dt));camera.position.copy(camTarget);camera.lookAt(lookTarget);const nextFov=THREE.MathUtils.damp(camera.fov,68+physics.throttle*8,3,dt);if(Math.abs(nextFov-camera.fov)>.03){camera.fov=nextFov;camera.updateProjectionMatrix();}
  (ocean.material as THREE.ShaderMaterial).uniforms.uTime.value=clock.elapsedTime;
- if(started&&!paused){for(let i=0;i<checkpoints.length;i++){const cp=checkpoints[i];if(cp.visible&&p.distanceTo(cp.position)<48){cp.visible=false;passed++;audio.checkpoint();}}
- const target=checkpoints.find(c=>c.visible);const distance=target?p.distanceTo(target.position):0;const heading=Math.atan2(-physics.velocity.x,-physics.velocity.z)*180/Math.PI;aircraftEuler.setFromQuaternion(physics.rotation,"XYZ");const ladder=document.getElementById("attitude-ladder");if(ladder)ladder.style.transform="rotate("+(-aircraftEuler.z*180/Math.PI)+"deg) translateY("+(aircraftEuler.x*115)+"px)";const arrow=document.getElementById("target-arrow");if(arrow&&target){const bearing=Math.atan2(target.position.x-p.x,-(target.position.z-p.z))*180/Math.PI;arrow.style.transform="rotate("+(bearing-heading)+"deg)";}
+ if(started&&!paused&&missionMode!=="FREE"){for(let i=0;i<checkpoints.length;i++){const cp=checkpoints[i];if(cp.visible&&p.distanceTo(cp.position)<48){cp.visible=false;passed++;audio.checkpoint();}}
+ const target=missionMode==="FREE"?undefined:checkpoints.find(c=>c.visible);const distance=target?p.distanceTo(target.position):0;const heading=Math.atan2(-physics.velocity.x,-physics.velocity.z)*180/Math.PI;aircraftEuler.setFromQuaternion(physics.rotation,"XYZ");const ladder=document.getElementById("attitude-ladder");if(ladder)ladder.style.transform="rotate("+(-aircraftEuler.z*180/Math.PI)+"deg) translateY("+(aircraftEuler.x*115)+"px)";const arrow=document.getElementById("target-arrow");if(arrow&&target){const bearing=Math.atan2(target.position.x-p.x,-(target.position.z-p.z))*180/Math.PI;arrow.style.transform="rotate("+(bearing-heading)+"deg)";}
  hud.update({speed:physics.speed,altitude:p.y,heading,throttle:physics.throttle,g:physics.gLoad,time:elapsed,passed,distance,camera:cameraMode,stall:physics.stall});audio.update(physics.throttle,physics.speed);}
  renderer.render(scene,camera);
 }
