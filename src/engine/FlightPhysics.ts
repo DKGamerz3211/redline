@@ -15,13 +15,13 @@ export class FlightPhysics {
  private readonly forward=new THREE.Vector3(),up=new THREE.Vector3(),right=new THREE.Vector3(),liftAxis=new THREE.Vector3();
  private readonly inverse=new THREE.Quaternion(),deltaQ=new THREE.Quaternion(),omegaAxis=new THREE.Vector3();
  private readonly gravity=new THREE.Vector3(0,-9.81,0);
- private readonly airVelocity=new THREE.Vector3();
- private readonly rho=1.225;private targetThrottle=0;private spoolRate=0;
+ private readonly airVelocity=new THREE.Vector3();private readonly velocityDirection=new THREE.Vector3();
+ private readonly rho=1.225;private targetThrottle=.62;private spoolRate=0;
  step(dt:number,input:FlightInput){
   const h=dt/2;
   for(let i=0;i<2;i++)this.integrate(h,input);
   this.speed=this.velocity.length();
-  this.gLoad=this.acceleration.clone().add(this.gravity).length()/9.81;
+  this.gLoad=Math.sqrt(this.acceleration.x*this.acceleration.x+(this.acceleration.y-9.81)*(this.acceleration.y-9.81)+this.acceleration.z*this.acceleration.z)/9.81;
  }
  private integrate(dt:number,input:FlightInput){
   this.targetThrottle=THREE.MathUtils.clamp(this.targetThrottle+input.throttle*dt*.45,0,1);
@@ -43,7 +43,7 @@ export class FlightPhysics {
   const cl=THREE.MathUtils.lerp(clLinear,Math.sign(this.aoa||1)*.38,stallBlend);
   const cd0=.022,aspectRatio=this.span*this.span/this.wingArea,induced=cl*cl/(Math.PI*aspectRatio*.82);
   const drag=q*this.wingArea*(cd0+induced+(input.brake?.13:0)+stallBlend*.11);
-  this.liftAxis.copy(this.up).addScaledVector(this.velocity.clone().normalize(),-this.up.dot(this.velocity.clone().normalize()));
+  this.velocityDirection.copy(this.velocity).normalize();\n  this.liftAxis.copy(this.up).addScaledVector(this.velocityDirection,-this.up.dot(this.velocityDirection));
   if(this.liftAxis.lengthSq()<1e-8)this.liftAxis.copy(this.up);else this.liftAxis.normalize();
   const lift=q*this.wingArea*cl;
   const groundEffect=1+(.18* (1-THREE.MathUtils.smoothstep(Math.max(0,this.position.y),8,45)));
