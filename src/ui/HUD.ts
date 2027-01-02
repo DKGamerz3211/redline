@@ -1,4 +1,6 @@
-export class HUD {\n private units:"imperial"|"metric"="imperial";\n setUnits(units:"imperial"|"metric"){this.units=units;}
+export class HUD {
+ private units:"imperial"|"metric"="imperial";
+ setUnits(units:"imperial"|"metric"){this.units=units;}
  private get=(id:string)=>document.getElementById(id);
  set(id:string,value:string){const el=this.get(id);if(el)el.textContent=value;}
  update(data:{speed:number;altitude:number;heading:number;throttle:number;g:number;time:number;passed:number;distance:number;camera:string;stall:boolean}){
