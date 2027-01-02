@@ -8,7 +8,7 @@ import {AudioEngine} from "./systems/AudioEngine";
 import {HUD} from "./ui/HUD";
 
 const canvas=document.querySelector<HTMLCanvasElement>("#game-canvas");
-if(!canvas)throw new Error("Missing game canvas.");
+if(!canvas)throw new Error("Missing game canvas.");\nconst gameCanvas=canvas as HTMLCanvasElement;
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,stencil:false,powerPreference:"high-performance",precision:"mediump"});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 const scene=new THREE.Scene();scene.fog=new THREE.FogExp2("#9bb7c7",.00019);
@@ -74,5 +74,5 @@ function render(){
  hud.update({speed:physics.speed,altitude:p.y,heading,throttle:physics.throttle,g:physics.gLoad,time:elapsed,passed,distance,camera:cameraMode,stall:physics.stall});audio.update(physics.throttle,physics.speed);}
  renderer.render(scene,camera);
 }
-function resize(){const w=canvas.clientWidth,h=Math.max(1,canvas.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
+function resize(){const w=gameCanvas.clientWidth,h=Math.max(1,gameCanvas.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
 new ResizeObserver(resize).observe(canvas);resize();setCamera("CHASE");jet.root.position.copy(physics.position);render();
