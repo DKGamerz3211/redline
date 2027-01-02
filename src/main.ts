@@ -82,9 +82,9 @@ document.addEventListener("click",e=>{const el=e.target as HTMLElement;if(el.clo
 document.addEventListener("input",e=>{const el=e.target as HTMLInputElement;if(el.id==="sensitivity"){sensitivity=Number(el.value)/100;const out=document.getElementById("sens-value");if(out)out.textContent=el.value+"%";}if(el.id==="volume"){const v=Number(el.value);audio.setVolume(v/100);const out=document.getElementById("volume-value");if(out)out.textContent=v+"%";}if(el.dataset.livery){document.querySelectorAll("[data-livery]").forEach(b=>b.classList.toggle("selected",b===el));}});
 document.addEventListener("change",e=>{const el=e.target as HTMLInputElement;if(el.id==="menu-invert"||el.id==="invert-y"){input.invertY=el.checked;const other=document.getElementById(el.id==="menu-invert"?"invert-y":"menu-invert") as HTMLInputElement|null;if(other)other.checked=el.checked;}if(el.id==="default-camera"){defaultCamera=el.value as CameraMode;setCamera(defaultCamera);}if(el.id==="quality"){const q=el.value;renderer.setPixelRatio(q==="low"?.85:q==="high"?Math.min(window.devicePixelRatio,1.5):Math.min(window.devicePixelRatio,1.25));if(scene.fog instanceof THREE.FogExp2)scene.fog.density=q==="low"?.00028:q==="high"?.00014:.00019;resize();}});
 
-const clock=new THREE.Clock();
+const clock=new THREE.Clock();let frameCount=0;
 function render(){
- requestAnimationFrame(render);const dt=Math.min(clock.getDelta(),.05);
+ requestAnimationFrame(render);const dt=Math.min(clock.getDelta(),.05);if(!started||paused){frameCount++;if(frameCount%2===0)return;}else frameCount=0;
  const alpha=loop.advance(dt,physicsStep);
  renderPosition.lerpVectors(previousPosition,physics.position,alpha);renderRotation.copy(previousRotation).slerp(physics.rotation,alpha);jet.root.position.copy(renderPosition);jet.airframe.quaternion.copy(renderRotation);jet.update({pitch:input.pitch,roll:input.roll,yaw:input.yaw,throttle:physics.throttle,brake:input.brake,g:physics.gLoad,speed:physics.speed});
  const p=renderPosition;forward.set(0,0,-1).applyQuaternion(renderRotation);
