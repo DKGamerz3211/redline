@@ -1,6 +1,7 @@
 import * as THREE from "three";
 export class FighterJet {
- readonly root=new THREE.Group();readonly airframe=new THREE.Group();\n private readonly hullMaterial=new THREE.MeshStandardMaterial({color:"#596874",metalness:.48,roughness:.42});
+ readonly root=new THREE.Group();readonly airframe=new THREE.Group();
+ private readonly hullMaterial=new THREE.MeshStandardMaterial({color:"#596874",metalness:.48,roughness:.42});
  readonly leftAileron=new THREE.Group();readonly rightAileron=new THREE.Group();
  readonly leftElevator=new THREE.Group();readonly rightElevator=new THREE.Group();readonly rudderL=new THREE.Group();readonly rudderR=new THREE.Group();
  readonly airbrake=new THREE.Group();readonly cockpit=new THREE.Group();readonly flames:THREE.Mesh[]=[];readonly contrails:THREE.Mesh[]=[];
@@ -59,12 +60,14 @@ export class FighterJet {
   interior(new THREE.BoxGeometry(.78,1.2,.18),cockpitDark,0,.58,.55);
   interior(new THREE.BoxGeometry(.56,.28,.22),panelMat,0,1.18,.48);
   interior(new THREE.BoxGeometry(.18,.48,.32),cockpitDark,.72,-.48,-2.7);
-\n  this.airbrake.position.set(0,1.1,3);this.airframe.add(this.airbrake);add(new THREE.BoxGeometry(1.7,.13,1.5),edge,this.airbrake);
+
+  this.airbrake.position.set(0,1.1,3);this.airframe.add(this.airbrake);add(new THREE.BoxGeometry(1.7,.13,1.5),edge,this.airbrake);
   const tail=add(new THREE.BoxGeometry(3.8,.18,2.3),hull);tail.position.set(0,.1,5.8);
   this.strobe=new THREE.PointLight(0xffffff,0,45,2);this.strobe.position.set(0,.3,8.4);this.airframe.add(this.strobe);
   this.exhaustLight=new THREE.PointLight(0xff762d,0,55,2);this.exhaustLight.position.set(0,-.2,10);this.airframe.add(this.exhaustLight);
  }
- setLivery(mode:"TACTICAL"|"DARK"){this.hullMaterial.color.set(mode==="DARK"?"#26313a":"#596874");this.hullMaterial.roughness=mode==="DARK"?.58:.42;}\n update(input:{pitch:number;roll:number;yaw:number;throttle:number;brake:boolean;g:number;speed:number}){
+ setLivery(mode:"TACTICAL"|"DARK"){this.hullMaterial.color.set(mode==="DARK"?"#26313a":"#596874");this.hullMaterial.roughness=mode==="DARK"?.58:.42;}
+ update(input:{pitch:number;roll:number;yaw:number;throttle:number;brake:boolean;g:number;speed:number}){
   this.leftAileron.rotation.z=input.roll*.24;this.rightAileron.rotation.z=-input.roll*.24;
   this.leftElevator.rotation.x=input.pitch*.18;this.rightElevator.rotation.x=input.pitch*.18;
   this.rudderL.rotation.y=input.yaw*.2;this.rudderR.rotation.y=input.yaw*.2;this.airbrake.rotation.x=input.brake?-.75:0;
