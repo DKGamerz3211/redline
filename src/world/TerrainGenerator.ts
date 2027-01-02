@@ -44,7 +44,7 @@ export function createTerrain(){
  }
  for(let z=0;z<segments;z++)for(let x=0;x<segments;x++){const a=z*(segments+1)+x,b=a+1,c=a+segments+1,d=c+1;indices.push(a,c,b,b,c,d);}
  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
- geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();
+ geo.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));geo.setIndex(indices);geo.computeVertexNormals();geo.computeBoundingBox();geo.computeBoundingSphere();
  const material=new THREE.MeshStandardMaterial({vertexColors:true,map:makeGroundTexture(),roughness:.94,metalness:0});
  const mesh=new THREE.Mesh(geo,material);mesh.frustumCulled=true;mesh.receiveShadow=true;return mesh;
 }
@@ -73,5 +73,5 @@ export function createOcean(){
     gl_FragColor=vec4(col,1.0);
    }`
  });
- const ocean=new THREE.Mesh(geometry,material);ocean.rotation.x=-Math.PI/2;ocean.position.y=-40.5;return ocean;
+ geometry.computeBoundingBox();geometry.computeBoundingSphere();const ocean=new THREE.Mesh(geometry,material);ocean.frustumCulled=true;ocean.rotation.x=-Math.PI/2;ocean.position.y=-40.5;return ocean;
 }
