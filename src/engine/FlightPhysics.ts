@@ -30,8 +30,8 @@ export class FlightPhysics {
     this.angularVelocity.x = THREE.MathUtils.damp(this.angularVelocity.x,this.desired.x,this.damping.x,dt);
     this.angularVelocity.y = THREE.MathUtils.damp(this.angularVelocity.y,this.desired.y,this.damping.y,dt);
     this.angularVelocity.z = THREE.MathUtils.damp(this.angularVelocity.z,this.desired.z,this.damping.z,dt);
-    const omega = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.angularVelocity.x*dt,this.angularVelocity.y*dt,this.angularVelocity.z*dt,"XYZ"));
-    this.rotation.multiply(omega).normalize();
+    this.euler.set(this.angularVelocity.x*dt,this.angularVelocity.y*dt,this.angularVelocity.z*dt,"XYZ");
+    this.omega.setFromEuler(this.euler);this.rotation.multiply(this.omega).normalize();
     this.forward.set(0,0,-1).applyQuaternion(this.rotation);
     this.up.set(0,1,0).applyQuaternion(this.rotation);
     const cl = THREE.MathUtils.clamp(.48 + this.aoa*4.2,-.38,1.62)*stallFactor;
