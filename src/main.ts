@@ -34,7 +34,7 @@ const ringGeometry=new THREE.TorusGeometry(32,2.2,8,32);
 for(let i=0;i<8;i++){const group=new THREE.Group();const ring=new THREE.Mesh(ringGeometry,ringMaterial);group.add(ring);group.position.set(Math.sin(i*1.35)*470,terrainHeight(Math.sin(i*1.35)*470,-520-i*350)+165+i%3*40,-520-i*350);scene.add(group);checkpoints.push(group);}
 const cloudGeo=new THREE.SphereGeometry(1,6,5),cloudMat=new THREE.MeshBasicMaterial({color:"#f3f7f8"});
 const cloudBatch=new THREE.InstancedMesh(cloudGeo,cloudMat,72),dummy=new THREE.Object3D();
-for(let i=0;i<24;i++)for(let j=0;j<3;j++){const x=(Math.random()-.5)*7200,y=350+Math.random()*1150,z=-4800+Math.random()*8000,size=38+Math.random()*36;dummy.position.set(x+(j-1)*size*.9,y+Math.random()*15,z);dummy.scale.set(size,size*.48,size*1.4);dummy.updateMatrix();cloudBatch.setMatrixAt(i*3+j,dummy.matrix);}scene.add(cloudBatch);
+for(let i=0;i<24;i++)for(let j=0;j<3;j++){const x=(Math.random()-.5)*7200,y=350+Math.random()*1150,z=-4800+Math.random()*8000,size=38+Math.random()*36;dummy.position.set(x+(j-1)*size*.9,y+Math.random()*15,z);dummy.scale.set(size,size*.48,size*1.4);dummy.updateMatrix();cloudBatch.setMatrixAt(i*3+j,dummy.matrix);}cloudBatch.computeBoundingSphere();cloudBatch.frustumCulled=true;scene.add(cloudBatch);
 const input:FlightInput={pitch:0,roll:0,yaw:0,throttle:0,brake:false,invertY:false};
 const keys=new Set<string>();let started=false,paused=false,passed=0,elapsed=0,orbitYaw=0,orbitPitch=.22,drag=false,lastX=0,lastY=0;
 const menu=document.getElementById("start-screen"),flightHud=document.getElementById("flight-hud"),brief=document.getElementById("briefing"),pauseButton=document.getElementById("pause-game");
