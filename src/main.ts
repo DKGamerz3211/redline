@@ -8,7 +8,8 @@ import {AudioEngine} from "./systems/AudioEngine";
 import {HUD} from "./ui/HUD";
 
 const canvas=document.querySelector<HTMLCanvasElement>("#game-canvas");
-if(!canvas)throw new Error("Missing game canvas.");\nconst gameCanvas=canvas as HTMLCanvasElement;
+if(!canvas)throw new Error("Missing game canvas.");
+const gameCanvas=canvas as HTMLCanvasElement;
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,stencil:false,powerPreference:"high-performance",precision:"mediump"});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.5));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
 const scene=new THREE.Scene();scene.fog=new THREE.FogExp2("#9bb7c7",.00019);
@@ -36,7 +37,8 @@ start?.addEventListener("click",()=>{started=true;paused=false;menu?.classList.a
 pauseButton?.addEventListener("click",()=>{paused=!paused;if(pauseButton)pauseButton.textContent=paused?"RESUME":"PAUSE";});
 document.getElementById("invert-y")?.addEventListener("change",e=>input.invertY=(e.currentTarget as HTMLInputElement).checked);
 function reset(){physics.reset();previousPosition.copy(physics.position);previousRotation.copy(physics.rotation);jet.root.position.copy(physics.position);jet.airframe.quaternion.copy(physics.rotation);passed=0;checkpoints.forEach(c=>c.visible=true);hud.set("mission-progress","00 / 08");started=true;paused=false;document.getElementById("crash-screen")?.classList.add("hidden");if(pauseButton)pauseButton.textContent="PAUSE";}
-document.addEventListener("redline-reset",()=>reset());\nfunction onKey(e:KeyboardEvent,down:boolean){const k=e.key.toLowerCase();if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();if(down)keys.add(k);else keys.delete(k);if(!down)return;
+document.addEventListener("redline-reset",()=>reset());
+function onKey(e:KeyboardEvent,down:boolean){const k=e.key.toLowerCase();if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();if(down)keys.add(k);else keys.delete(k);if(!down)return;
  if(k==="c")setCamera(cameraMode==="CHASE"?"COCKPIT":cameraMode==="COCKPIT"?"TAIL":cameraMode==="TAIL"?"ORBIT":"CHASE");
  if(k==="r")reset();if(e.key==="Escape"){paused=!paused;if(pauseButton)pauseButton.textContent=paused?"RESUME":"PAUSE";}
  if(e.key==="F1")setCamera("COCKPIT");if(e.key==="F2")setCamera("TAIL");if(e.key==="F3")setCamera("CHASE");if(e.key==="F4")setCamera("ORBIT");
