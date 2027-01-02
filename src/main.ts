@@ -35,8 +35,8 @@ document.getElementById("open-briefing")?.addEventListener("click",()=>brief?.cl
 start?.addEventListener("click",()=>{started=true;paused=false;menu?.classList.add("hidden");flightHud?.classList.remove("hidden");brief?.classList.add("hidden");audio.start();canvas.focus();});
 pauseButton?.addEventListener("click",()=>{paused=!paused;if(pauseButton)pauseButton.textContent=paused?"RESUME":"PAUSE";});
 document.getElementById("invert-y")?.addEventListener("change",e=>input.invertY=(e.currentTarget as HTMLInputElement).checked);
-function reset(){physics.reset();jet.root.position.copy(physics.position);jet.airframe.quaternion.copy(physics.rotation);passed=0;checkpoints.forEach(c=>c.visible=true);hud.set("mission-progress","00 / 08");started=true;paused=false;document.getElementById("crash-screen")?.classList.add("hidden");if(pauseButton)pauseButton.textContent="PAUSE";}
-function onKey(e:KeyboardEvent,down:boolean){const k=e.key.toLowerCase();if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();if(down)keys.add(k);else keys.delete(k);if(!down)return;
+function reset(){physics.reset();previousPosition.copy(physics.position);previousRotation.copy(physics.rotation);jet.root.position.copy(physics.position);jet.airframe.quaternion.copy(physics.rotation);passed=0;checkpoints.forEach(c=>c.visible=true);hud.set("mission-progress","00 / 08");started=true;paused=false;document.getElementById("crash-screen")?.classList.add("hidden");if(pauseButton)pauseButton.textContent="PAUSE";}
+document.addEventListener("redline-reset",()=>reset());\nfunction onKey(e:KeyboardEvent,down:boolean){const k=e.key.toLowerCase();if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault();if(down)keys.add(k);else keys.delete(k);if(!down)return;
  if(k==="c")setCamera(cameraMode==="CHASE"?"COCKPIT":cameraMode==="COCKPIT"?"TAIL":cameraMode==="TAIL"?"ORBIT":"CHASE");
  if(k==="r")reset();if(e.key==="Escape"){paused=!paused;if(pauseButton)pauseButton.textContent=paused?"RESUME":"PAUSE";}
  if(e.key==="F1")setCamera("COCKPIT");if(e.key==="F2")setCamera("TAIL");if(e.key==="F3")setCamera("CHASE");if(e.key==="F4")setCamera("ORBIT");
@@ -47,27 +47,27 @@ canvas.addEventListener("pointerup",()=>drag=false);canvas.addEventListener("poi
 canvas.addEventListener("pointermove",e=>{if(!drag||cameraMode!=="ORBIT")return;orbitYaw-=(e.clientX-lastX)*.004;orbitPitch=THREE.MathUtils.clamp(orbitPitch+(e.clientY-lastY)*.003,-.4,1.05);lastX=e.clientX;lastY=e.clientY;});
 canvas.addEventListener("wheel",e=>{orbitPitch=THREE.MathUtils.clamp(orbitPitch+e.deltaY*.0004,-.4,1.05);},{passive:true});
 const camTarget=new THREE.Vector3(),camDesired=new THREE.Vector3(),forward=new THREE.Vector3(),up=new THREE.Vector3(),right=new THREE.Vector3(),lookTarget=new THREE.Vector3();
-const previousPosition=new THREE.Vector3(),previousRotation=new THREE.Quaternion();
+const previousPosition=new THREE.Vector3(),previousRotation=new THREE.Quaternion(),renderPosition=new THREE.Vector3(),renderRotation=new THREE.Quaternion();
 function physicsStep(dt:number){if(!started||paused)return;
  input.pitch=(keys.has("w")||keys.has("arrowup")?1:0)-(keys.has("s")||keys.has("arrowdown")?1:0);
  input.roll=(keys.has("d")||keys.has("arrowright")?1:0)-(keys.has("a")||keys.has("arrowleft")?1:0);
  input.yaw=(keys.has("e")?1:0)-(keys.has("q")?1:0);
  input.throttle=(keys.has("shift")?1:0)-(keys.has("control")?1:0);input.brake=keys.has("b")||keys.has(" ");
- physics.step(dt,input);elapsed+=dt;
+ previousPosition.copy(physics.position);previousRotation.copy(physics.rotation);physics.step(dt,input);elapsed+=dt;
  const ground=terrainHeight(physics.position.x,physics.position.z);
- if(physics.position.y<ground+4||physics.position.y<2){started=false;document.getElementById("crash-screen")?.classList.remove("hidden");}
+ if(physics.position.y<Math.max(ground,0)+4){started=false;document.getElementById("crash-screen")?.classList.remove("hidden");}
 };
-const clock=new THREE.Clock();let accumulatorAlpha=0;
+const clock=new THREE.Clock();
 function render(){
  requestAnimationFrame(render);const dt=Math.min(clock.getDelta(),.05);
- accumulatorAlpha=loop.advance(dt,physicsStep);
- if(started&&!paused){jet.root.position.copy(physics.position);jet.airframe.quaternion.copy(physics.rotation);jet.update({pitch:input.pitch,roll:input.roll,yaw:input.yaw,throttle:physics.throttle,brake:input.brake,g:physics.gLoad,speed:physics.speed});}
+ const alpha=loop.advance(dt,physicsStep);
+ if(started&&!paused){renderPosition.lerpVectors(previousPosition,physics.position,alpha);renderRotation.copy(previousRotation).slerp(physics.rotation,alpha);jet.root.position.copy(renderPosition);jet.airframe.quaternion.copy(renderRotation);jet.update({pitch:input.pitch,roll:input.roll,yaw:input.yaw,throttle:physics.throttle,brake:input.brake,g:physics.gLoad,speed:physics.speed});}
  const p=physics.position;forward.set(0,0,-1).applyQuaternion(physics.rotation);up.set(0,1,0).applyQuaternion(physics.rotation);right.set(1,0,0).applyQuaternion(physics.rotation);
  if(cameraMode==="COCKPIT"){camDesired.copy(p).addScaledVector(forward,1.1).addScaledVector(up,1.2);lookTarget.copy(p).addScaledVector(forward,150).addScaledVector(up,2);}
  else if(cameraMode==="TAIL"){camDesired.copy(p).addScaledVector(forward,-22).addScaledVector(up,5);lookTarget.copy(p).addScaledVector(forward,20);}
  else if(cameraMode==="ORBIT"){camDesired.set(Math.sin(orbitYaw)*Math.cos(orbitPitch)*85,Math.sin(orbitPitch)*85+8,Math.cos(orbitYaw)*Math.cos(orbitPitch)*85).add(p);lookTarget.copy(p);}
  else{camDesired.copy(p).addScaledVector(forward,-42).addScaledVector(up,11).addScaledVector(right,3);lookTarget.copy(p).addScaledVector(forward,12);}
- camTarget.lerp(camDesired,1-Math.exp(-5.5*dt));camera.position.copy(camTarget);camera.lookAt(lookTarget);camera.fov=THREE.MathUtils.damp(camera.fov,68+physics.throttle*8,3,dt);camera.updateProjectionMatrix();
+ camTarget.lerp(camDesired,1-Math.exp(-5.5*dt));camera.position.copy(camTarget);camera.lookAt(lookTarget);const nextFov=THREE.MathUtils.damp(camera.fov,68+physics.throttle*8,3,dt);if(Math.abs(nextFov-camera.fov)>.03){camera.fov=nextFov;camera.updateProjectionMatrix();}
  (ocean.material as THREE.ShaderMaterial).uniforms.uTime.value=clock.elapsedTime;
  if(started&&!paused){for(let i=0;i<checkpoints.length;i++){const cp=checkpoints[i];if(cp.visible&&p.distanceTo(cp.position)<48){cp.visible=false;passed++;audio.checkpoint();}}
  const target=checkpoints.find(c=>c.visible);const distance=target?p.distanceTo(target.position):0;const heading=Math.atan2(-physics.velocity.x,-physics.velocity.z)*180/Math.PI;
