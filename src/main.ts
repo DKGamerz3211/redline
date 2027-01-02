@@ -70,7 +70,7 @@ function physicsStep(dt:number){if(!started||paused)return;
 
 let sensitivity=1,missionMode="TRAINING",defaultCamera:CameraMode="CHASE";
 const menuSystem=menuRoot?new MenuSystem(menuRoot,{
- launch:(mission)=>{missionMode=mission;setCamera(defaultCamera);started=true;paused=false;flightHud?.classList.remove("hidden");audio.start();gameCanvas.focus();},
+ launch:(mission)=>{missionMode=mission;setCamera(defaultCamera);started=true;paused=false;flightHud?.classList.remove("hidden");audio.start();const s=menuSystem?.getSettings();audio.setVolume(s?.muted?0:(s?.volume??70)/100);audio.setEngineVolume((s?.engineVolume??65)/100);gameCanvas.focus();},
  resume:()=>{paused=false;if(pauseButton)pauseButton.textContent="PAUSE";},
  restart:()=>{reset();flightHud?.classList.remove("hidden");},
  home:()=>{started=false;paused=false;flightHud?.classList.add("hidden");reset();started=false;},
