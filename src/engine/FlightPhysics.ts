@@ -21,6 +21,7 @@ export class FlightPhysics {
  private readonly omegaAxis=new THREE.Vector3();
  private readonly gravity=new THREE.Vector3(0,-9.81,0);
  private readonly velocityDirection=new THREE.Vector3();
+ private readonly gravityRelative=new THREE.Vector3();
  private readonly rho=1.225;
  private targetThrottle=.29;
  private readonly trimSpeed=140;
@@ -30,7 +31,7 @@ export class FlightPhysics {
   const h=Math.min(dt,.05)/3;
   for(let i=0;i<3;i++)this.integrate(h,input);
   this.speed=this.velocity.length();
-  this.gLoad=this.acceleration.clone().sub(this.gravity).length()/9.81;
+  this.gravityRelative.copy(this.acceleration).sub(this.gravity);this.gLoad=this.gravityRelative.length()/9.81;
  }
  private integrate(dt:number,input:FlightInput){
   this.targetThrottle=THREE.MathUtils.clamp(this.targetThrottle+input.throttle*dt*.32,0,1);
